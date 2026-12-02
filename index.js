@@ -1877,6 +1877,7 @@ html,body{position:fixed!important;inset:0!important;width:100%!important;height
 (()=> {
  const root=document.querySelector('main.wrap'); if(!root || root.dataset.desktopReady) return; root.dataset.desktopReady='1';
  const top=root.querySelector('.top'), oldNav=root.querySelector('.dashboard-tabs'), stats=document.getElementById('statusGrid');
+ const title=top&&top.querySelector('.title'); if(title) title.textContent='FrozenRun';
  const auth=document.getElementById('auth'), control=document.getElementById('control'), chat=document.getElementById('chatPanel'), money=document.getElementById('moneyPanel'), command=document.getElementById('commandPanel'), events=document.getElementById('eventsPanel'), toast=document.getElementById('toast');
  const shell=document.createElement('div'); shell.className='fr-shell';
  const layout=document.createElement('div'); layout.className='fr-layout';
