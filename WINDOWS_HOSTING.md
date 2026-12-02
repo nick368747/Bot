@@ -27,7 +27,7 @@ FrozenRun wird als lokale Windows-Desktop-App betrieben. Es gibt keine öffentli
 
 ## Entwicklung
 
-Benötigt Node.js 22 oder neuer:
+Benötigt Node.js 24 oder neuer:
 
 ```powershell
 npm install
