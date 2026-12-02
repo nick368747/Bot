@@ -9,7 +9,7 @@ const prismarineRegistry = require("prismarine-registry");
 const { Vec3 } = require("vec3");
 const { Client: DiscordClient, GatewayIntentBits, Events, REST, Routes, SlashCommandBuilder, PermissionFlagsBits, ActivityType, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require("discord.js");
 // ============================================================
-// FrozenRun – Web-Version mit optionaler Discord-Anbindung
+// FrozenRun – lokale Desktop-Steuerung mit optionaler Discord-Anbindung
 // ============================================================
 const APP_VERSION = String(process.env.APP_VERSION || "2.1.1").trim().slice(0, 32);
 const PUBLIC_URL = String(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "https://bot-drgg.onrender.com").trim().replace(/\/+$/, "");
