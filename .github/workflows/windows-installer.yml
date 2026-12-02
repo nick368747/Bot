@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [desktop-app-migration]
-    paths: ["desktop/**", "package.json", "index.js", ".github/workflows/windows-installer.yml"]
+    paths: ["desktop/**", "package.json", "index.js", ".github/workflows/windows-installer.yml", ".github/workflows/ci.yml"]
   pull_request:
     branches: [main]
 jobs:
