@@ -9,12 +9,12 @@ const prismarineRegistry = require("prismarine-registry");
 const { Vec3 } = require("vec3");
 const { Client: DiscordClient, GatewayIntentBits, Events, REST, Routes, SlashCommandBuilder, PermissionFlagsBits, ActivityType, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require("discord.js");
 // ============================================================
-// FrozenRun – Web-Version mit optionaler Discord-Anbindung
+// FrozenRun – lokale Desktop-Steuerung mit optionaler Discord-Anbindung
 // ============================================================
 const APP_VERSION = String(process.env.APP_VERSION || "2.1.1").trim().slice(0, 32);
 const PUBLIC_URL = String(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "https://bot-drgg.onrender.com").trim().replace(/\/+$/, "");
 const PORT = Number(process.env.PORT || 10000);
-const HOST = String(process.env.HOST || "0.0.0.0").trim() || "0.0.0.0";
+const HOST = String(process.env.HOST || "127.0.0.1").trim() || "127.0.0.1";
 const WEB_PASSWORD = process.env.WEB_PASSWORD || "";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MC_PROFILES_FOLDER =
@@ -937,7 +937,7 @@ return { amount, output: firstOutput };
 // Web-Oberfläche
 // ============================================================
 const LOGIN_HTML = `<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#4267d5"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Block Bande"><link rel="icon" href="/app-icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/app-icon.svg"><title>Block Bande – Botportal</title>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#4267d5"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Block Bande"><link rel="icon" href="/app-icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/app-icon.svg"><title>FrozenRun – Desktop</title>
 <style>
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;min-height:100%;margin:0}
@@ -1897,7 +1897,7 @@ if (req.method === "GET" && (url === "/chat" || url === "/chat/")) {
     return res.end();
   }
   try {
-    const chatPage = fs.readFileSync(path.join(__dirname, "public", "v4", "chat.html"));
+    const chatPage = fs.readFileSync(path.join(__dirname, "desktop", "ui", "chat.html"));
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -1918,7 +1918,7 @@ if (req.method === "GET" && (url === "/world" || url === "/world/")) {
     return res.end();
   }
   try {
-    const worldPage = fs.readFileSync(path.join(__dirname, "public", "v4", "world.html"));
+    const worldPage = fs.readFileSync(path.join(__dirname, "desktop", "ui", "world.html"));
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -1938,7 +1938,7 @@ if (req.method === "GET" && (url === "/v4" || url === "/v4/")) {
     return res.end();
   }
   try {
-    const dashboard = fs.readFileSync(path.join(__dirname, "public", "v4", "index.html"));
+    const dashboard = fs.readFileSync(path.join(__dirname, "desktop", "ui", "index.html"));
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -1957,7 +1957,7 @@ if (req.method === "GET" && (url === "/v3" || url === "/v3/")) {
 }
 if (req.method === "GET" && (url === "/gast" || url === "/gast/")) {
   try {
-    const dashboard = fs.readFileSync(path.join(__dirname, "public", "v4", "index.html"));
+    const dashboard = fs.readFileSync(path.join(__dirname, "desktop", "ui", "index.html"));
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" });
     return res.end(dashboard);
   } catch (err) {
@@ -1980,7 +1980,7 @@ res.writeHead(302, { Location: "/login" });
 return res.end();
 }
 try {
-const dashboard = fs.readFileSync(path.join(__dirname, "public", "v4", "index.html"));
+const dashboard = fs.readFileSync(path.join(__dirname, "desktop", "ui", "index.html"));
 res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" });
 return res.end(dashboard);
 } catch (err) {
