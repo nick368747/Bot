@@ -47,10 +47,10 @@ jobs:
           node-version: '24'
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Apply non-breaking dependency security fixes
-        run: npm audit fix --no-fund
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Apply compatible dependency security fixes
+        run: npm audit fix --no-fund; if ($LASTEXITCODE -ne 0) { Write-Host 'Continuing to blocking high/critical audit.'; exit 0 }
+      - name: Block high and critical dependency vulnerabilities
+        run: npm audit --audit-level=high
       - name: Check syntax
         run: npm run check
       - name: Run API smoke tests
