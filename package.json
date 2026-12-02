@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js && node --check desktop/main.cjs",
+    "check": "node --check index.js && node --check desktop/main.cjs && node tests/dashboard-script.cjs",
     "smoke": "node tests/smoke.cjs",
     "desktop": "electron .",
     "dist:win": "electron-builder --win nsis --publish never"
