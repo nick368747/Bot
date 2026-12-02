@@ -4,13 +4,15 @@
   "private": true,
   "description": "FrozenRun Windows Desktop App",
   "main": "desktop/main.cjs",
-  "engines": { "node": ">=22.0.0" },
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "start": "node index.js",
     "check": "node --check index.js && node --check desktop/main.cjs",
     "smoke": "node tests/smoke.cjs",
     "desktop": "electron .",
-    "dist:win": "electron-builder --win nsis"
+    "dist:win": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
     "bedrock-protocol": "3.61.0",
@@ -20,14 +22,40 @@
     "prismarine-registry": "1.12.0",
     "vec3": "0.1.3"
   },
-  "devDependencies": { "electron": "36.3.2", "electron-builder": "26.0.12" },
+  "devDependencies": {
+    "electron": "36.3.2",
+    "electron-builder": "26.0.12"
+  },
   "build": {
     "appId": "de.frozenrun.desktop",
     "productName": "FrozenRun",
     "asar": true,
-    "files": ["index.js", "desktop/**/*", "public/**/*", "node_modules/**/*", "package.json"],
-    "directories": { "buildResources": "desktop" },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "FrozenRun-Setup-${version}.${ext}" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
+    "files": [
+      "index.js",
+      "desktop/**/*",
+      "public/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "desktop"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "FrozenRun-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }
