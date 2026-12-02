@@ -1,50 +1,130 @@
 "use strict";
-const { app, BrowserWindow, Tray, Menu, nativeImage, session, shell } = require("electron");
-const crypto = require("crypto");
-const http = require("http");
-const path = require("path");
-let mainWindow, tray, quitting = false;
-const port = 18764;
+
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, session } = require("electron");
+const crypto = require("node:crypto");
+const http = require("node:http");
+const net = require("node:net");
+const path = require("node:path");
+
+let mainWindow;
+let tray;
+let quitting = false;
+let port;
 const password = crypto.randomBytes(32).toString("base64url");
-process.env.HOST = "127.0.0.1";
-process.env.PORT = String(port);
-process.env.WEB_PASSWORD = password;
+const localOrigin = () => `http://127.0.0.1:${port}`;
+
+function reserveLoopbackPort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      const selectedPort = address && typeof address === "object" ? address.port : 0;
+      probe.close(error => error ? reject(error) : resolve(selectedPort));
+    });
+  });
+}
+
 function requestLogin() {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify({ password });
-    const req = http.request({ hostname: "127.0.0.1", port, path: "/api/login", method: "POST",
-      headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } }, res => {
+    const req = http.request({
+      hostname: "127.0.0.1",
+      port,
+      path: "/api/login",
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Length": Buffer.byteLength(body),
+        "Origin": localOrigin()
+      }
+    }, res => {
       res.resume();
-      const cookie = (res.headers["set-cookie"] || []).find(v => v.startsWith("frozenrun_session="));
-      if (res.statusCode !== 200 || !cookie) return reject(new Error("Lokale Anmeldung fehlgeschlagen"));
+      const cookie = (res.headers["set-cookie"] || []).find(value => value.startsWith("frozenrun_session="));
+      if (res.statusCode !== 200 || !cookie) {
+        reject(new Error("Lokale Anmeldung fehlgeschlagen"));
+        return;
+      }
       const pair = cookie.split(";")[0].split("=");
       resolve({ name: pair[0], value: decodeURIComponent(pair.slice(1).join("=")) });
     });
-    req.on("error", reject); req.end(body);
+    req.setTimeout(5000, () => req.destroy(new Error("Zeitüberschreitung bei der lokalen Anmeldung")));
+    req.on("error", reject);
+    req.end(body);
   });
 }
+
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 1050, minHeight: 680,
-    show: false, backgroundColor: "#080d18", title: "FrozenRun",
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+    width: 1440,
+    height: 900,
+    minWidth: 1050,
+    minHeight: 680,
+    show: false,
+    backgroundColor: "#080d18",
+    title: "FrozenRun",
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webviewTag: false
+    }
   });
-  mainWindow.once("ready-to-show", () => mainWindow.show());
-  mainWindow.on("close", event => { if (!quitting) { event.preventDefault(); mainWindow.hide(); } });
+
+  mainWindow.webContents.on("will-navigate", (event, target) => {
+    try {
+      if (new URL(target).origin !== localOrigin()) event.preventDefault();
+    } catch {
+      event.preventDefault();
+    }
+  });
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) shell.openExternal(url);
+    try {
+      const target = new URL(url);
+      if (target.protocol === "https:" && !target.username && !target.password) {
+        void shell.openExternal(target.toString());
+      }
+    } catch {
+      // Invalid or unsupported URLs are intentionally ignored.
+    }
     return { action: "deny" };
   });
+
+  mainWindow.once("ready-to-show", () => mainWindow.show());
+  mainWindow.on("close", event => {
+    if (!quitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
   requestLogin().then(async cookie => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     await mainWindow.webContents.session.cookies.set({
-      url: `http://127.0.0.1:${port}`, name: cookie.name, value: cookie.value,
-      httpOnly: true, sameSite: "strict", path: "/"
+      url: localOrigin(),
+      name: cookie.name,
+      value: cookie.value,
+      httpOnly: true,
+      sameSite: "strict",
+      path: "/"
     });
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(`http://127.0.0.1:${port}/`);
-  }).catch(err => { console.error(err); app.quit(); });
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      await mainWindow.loadURL(localOrigin() + "/");
+    }
+  }).catch(error => {
+    console.error("FrozenRun-Anmeldung:", error.message);
+    app.quit();
+  });
 }
+
 function createTray() {
-  const icon = nativeImage.createFromPath(path.join(__dirname, "../app-icon.svg"));
+  const iconPath = path.join(__dirname, "../app-icon.svg");
+  const icon = nativeImage.createFromPath(iconPath);
+  if (icon.isEmpty()) {
+    console.warn("FrozenRun-Tray-Symbol konnte nicht geladen werden:", iconPath);
+    return;
+  }
   tray = new Tray(icon);
   tray.setToolTip("FrozenRun läuft");
   tray.setContextMenu(Menu.buildFromTemplate([
@@ -54,21 +134,49 @@ function createTray() {
   ]));
   tray.on("double-click", () => mainWindow?.show());
 }
-app.whenReady().then(() => {
-  app.setAppUserModelId("de.frozenrun.desktop");
-  app.setLoginItemSettings({ openAtLogin: true });
-  process.env.DATA_DIR = path.join(app.getPath("userData"), "data");
-  process.env.MC_PROFILES_FOLDER = path.join(app.getPath("userData"), "minecraft");
-  require("../index.js");
-  const started = Date.now();
-  const poll = setInterval(() => {
-    const req = http.get(`http://127.0.0.1:${port}/health`, res => {
-      res.resume();
-      if (res.statusCode === 200) { clearInterval(poll); createWindow(); createTray(); }
-    });
-    req.on("error", () => { if (Date.now() - started > 20000) { clearInterval(poll); app.quit(); } });
-    req.setTimeout(800, () => req.destroy());
-  }, 250);
+
+app.whenReady().then(async () => {
+  try {
+    port = await reserveLoopbackPort();
+    if (!port) throw new Error("Kein freier lokaler Port verfügbar");
+
+    process.env.HOST = "127.0.0.1";
+    process.env.PORT = String(port);
+    process.env.WEB_PASSWORD = password;
+    process.env.DATA_DIR = path.join(app.getPath("userData"), "data");
+    process.env.MC_PROFILES_FOLDER = path.join(app.getPath("userData"), "minecraft");
+
+    // Autostart ist standardmäßig aus und wird nur bei ausdrücklicher Opt-in-Umgebung aktiviert.
+    app.setLoginItemSettings({ openAtLogin: process.env.FROZENRUN_START_WITH_WINDOWS === "1" });
+    app.setAppUserModelId("de.frozenrun.desktop");
+    session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+
+    require("../index.js");
+
+    const started = Date.now();
+    const poll = setInterval(() => {
+      const req = http.get(localOrigin() + "/health", res => {
+        res.resume();
+        if (res.statusCode === 200) {
+          clearInterval(poll);
+          createWindow();
+          createTray();
+        }
+      });
+      req.on("error", () => {
+        if (Date.now() - started > 20000) {
+          clearInterval(poll);
+          console.error("FrozenRun-Webserver konnte nicht gestartet werden.");
+          app.quit();
+        }
+      });
+      req.setTimeout(800, () => req.destroy());
+    }, 250);
+  } catch (error) {
+    console.error("FrozenRun konnte nicht gestartet werden:", error);
+    app.quit();
+  }
 });
+
 app.on("activate", () => mainWindow?.show());
 app.on("before-quit", () => { quitting = true; });
