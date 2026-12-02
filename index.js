@@ -990,45 +990,7 @@ main><script>
  form.addEventListener('submit',login);
  input.addEventListener('keydown',function(event){if(event.key==='Enter'){event.preventDefault();login(event);}});
 })();
-</script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).then(reg=>{reg.update();reg.addEventListener("updatefound",()=>{const worker=reg.installing;if(!worker)return;worker.addEventListener("statechange",()=>{if(worker.state==="installed"&&navigator.serviceWorker.controller){worker.postMessage("SKIP_WAITING");}});});}).catch(()=>{});});}</script><script>
-(()=> {
- const root=document.querySelector('main.wrap'); if(!root || root.dataset.desktopReady) return; root.dataset.desktopReady='1';
- const top=root.querySelector('.top'), oldNav=root.querySelector('.dashboard-tabs'), stats=document.getElementById('statusGrid');
- const auth=document.getElementById('auth'), control=document.getElementById('control'), chat=document.getElementById('chatPanel'), money=document.getElementById('moneyPanel'), command=document.getElementById('commandPanel'), events=document.getElementById('eventsPanel'), toast=document.getElementById('toast');
- const shell=document.createElement('div'); shell.className='fr-shell';
- const layout=document.createElement('div'); layout.className='fr-layout';
- const side=document.createElement('aside'); side.className='fr-side'; side.innerHTML='<div class="fr-side-title">Live-Status</div><div class="fr-side-foot">Lokale Desktop-App · Einstellungen werden auf diesem PC gespeichert.</div>';
- const main=document.createElement('section'); main.className='fr-main';
- const nav=document.createElement('nav'); nav.className='fr-nav'; nav.setAttribute('aria-label','App-Navigation');
- const pages=document.createElement('div'); pages.className='fr-pages';
- const defs=[['overview','Übersicht','Dein FrozenRun auf einen Blick.'],['control','Steuerung','Bot starten, stoppen und Aktionen ausführen.'],['chat','Minecraft-Chat','Nachrichten live lesen und senden.'],['tools','Werkzeuge','Geld senden, Befehle und Ereignisse.'],['settings','Einstellungen','Darstellung und Verhalten der Desktop-Oberfläche.']];
- const pageMap={};
- defs.forEach(([id,label,desc],i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',()=>activate(id));nav.appendChild(btn);const page=document.createElement('section');page.className='fr-page'+(i===0?' active':'');page.dataset.page=id;page.innerHTML='<h1>'+label+'</h1><p class="fr-description">'+desc+'</p>';pages.appendChild(page);pageMap[id]={btn,page};});
- function move(node,id){if(node)pageMap[id].page.appendChild(node);}
- if(top){top.classList.add('fr-topbar');shell.appendChild(top);}
- layout.append(side,main);main.append(nav,pages);shell.append(layout);root.replaceWith(shell);
- if(stats)side.insertBefore(stats,side.firstChild.nextSibling);
- if(auth)pageMap.overview.page.appendChild(auth);
- const overview=document.createElement('div');overview.className='card';overview.innerHTML='<strong>Willkommen bei FrozenRun</strong><p style="color:#9eafd0;margin-bottom:0">Wähle links oben einen Bereich. Der Status in der Seitenleiste aktualisiert sich automatisch.</p>';pageMap.overview.page.appendChild(overview);
- move(control,'control');move(command,'control');move(chat,'chat');move(money,'tools');move(events,'tools');
- const settings=document.createElement('div');settings.className='fr-settings';settings.innerHTML=
- '<div class="fr-setting"><div><label for="fr-theme">Farbschema</label><small>Darstellung dieser App auf diesem PC.</small></div><select id="fr-theme"><option value="dark">Dunkel</option><option value="light">Hell</option><option value="system">Systemstandard</option></select></div>'+
- '<div class="fr-setting"><div><label for="fr-density">Abstand</label><small>Bestimmt, wie kompakt die Bedienoberfläche ist.</small></div><select id="fr-density"><option value="normal">Normal</option><option value="compact">Kompakt</option></select></div>'+
- '<p class="fr-settings-note">Diese Einstellungen verändern nur die Darstellung. Minecraft-Serverdaten, Kontodaten und Autostart werden hier nicht verändert.</p>';
- pageMap.settings.page.appendChild(settings);
- const theme=document.getElementById('fr-theme'),density=document.getElementById('fr-density');
- function setTheme(v){document.querySelector('.fr-shell').dataset.frTheme=v;}
- function setDensity(v){document.querySelector('.fr-shell').dataset.density=v;}
- try{theme.value=localStorage.getItem('frozenrun.theme')||'dark';density.value=localStorage.getItem('frozenrun.density')||'normal';}catch{}
- setTheme(theme.value);setDensity(density.value);
- theme.addEventListener('change',()=>{setTheme(theme.value);try{localStorage.setItem('frozenrun.theme',theme.value)}catch{}});
- density.addEventListener('change',()=>{setDensity(density.value);try{localStorage.setItem('frozenrun.density',density.value)}catch{}});
- const style=document.createElement('style');style.textContent='.fr-shell[data-density="compact"] .fr-main{padding:12px}.fr-shell[data-density="compact"] .fr-page .card,.fr-shell[data-density="compact"] .fr-page #control,.fr-shell[data-density="compact"] .fr-page #chatPanel,.fr-shell[data-density="compact"] .fr-page #moneyPanel,.fr-shell[data-density="compact"] .fr-page #commandPanel,.fr-shell[data-density="compact"] .fr-page #eventsPanel{padding:10px!important}.fr-shell[data-fr-theme="light"]{background:#e8edf7!important;color:#17233a!important}.fr-shell[data-fr-theme="light"] .fr-topbar,.fr-shell[data-fr-theme="light"] .fr-side{background:#e1e8f4!important;color:#17233a!important}.fr-shell[data-fr-theme="light"] .fr-main{background:#edf2fa!important}.fr-shell[data-fr-theme="light"] .fr-page h1{color:#17233a}.fr-shell[data-fr-theme="light"] .fr-page .card,.fr-shell[data-fr-theme="light"] .fr-page #control,.fr-shell[data-fr-theme="light"] .fr-page #chatPanel,.fr-shell[data-fr-theme="light"] .fr-page #moneyPanel,.fr-shell[data-fr-theme="light"] .fr-page #commandPanel,.fr-shell[data-fr-theme="light"] .fr-page #eventsPanel,.fr-shell[data-fr-theme="light"] .fr-setting{background:#fff!important;color:#17233a!important;border-color:#c5d0e2!important}.fr-shell[data-fr-theme="light"] .fr-setting label,.fr-shell[data-fr-theme="light"] .fr-page h2{color:#17233a}.fr-shell[data-fr-theme="light"] .fr-nav button{background:#fff;color:#17233a;border-color:#c5d0e2}.fr-shell[data-fr-theme="light"] .fr-nav button.active{background:#315cba;color:#fff}.fr-shell[data-fr-theme="light"] .fr-side #statusGrid .card{background:#fff!important;color:#17233a}.fr-shell[data-fr-theme="light"] .fr-side #statusGrid .value{color:#17233a}';document.head.appendChild(style);
- function activate(id){Object.entries(pageMap).forEach(([key,v])=>{v.page.classList.toggle('active',key===id);v.btn.classList.toggle('active',key===id);});try{localStorage.setItem('frozenrun.lastPage',id)}catch{}}
- let last='overview';try{const saved=localStorage.getItem('frozenrun.lastPage');if(pageMap[saved])last=saved}catch{}activate(last);
- if(toast)document.body.appendChild(toast);
-})();
-</script></body></html>`;
+</script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).then(reg=>{reg.update();reg.addEventListener("updatefound",()=>{const worker=reg.installing;if(!worker)return;worker.addEventListener("statechange",()=>{if(worker.state==="installed"&&navigator.serviceWorker.controller){worker.postMessage("SKIP_WAITING");}});});}).catch(()=>{});});}</script></body></html>`;
 const DASHBOARD_HTML = `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-
 scale=1"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#4267d5"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Block Bande"><link rel="icon" href="/app-icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/app-icon.svg"><title>Block Bande – Botportal</title>
@@ -1911,7 +1873,45 @@ html,body{position:fixed!important;inset:0!important;width:100%!important;height
 @media(max-width:900px){.wrap>.fr-app-layout{flex:1 1 0!important;height:0!important;min-height:0!important}.wrap>.fr-app-layout>.fr-sidebar{overflow:hidden!important}.fr-main-panels{padding:5px!important}}
 </style><script>
 /* Abmelden: Formular bleibt nativ; der Server invalidiert die Session und löscht das Cookie. */
-</script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).then(reg=>{reg.update();reg.addEventListener("updatefound",()=>{const worker=reg.installing;if(!worker)return;worker.addEventListener("statechange",()=>{if(worker.state==="installed"&&navigator.serviceWorker.controller){worker.postMessage("SKIP_WAITING");}});});}).catch(()=>{});});}</script></body></html>`;
+</script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).then(reg=>{reg.update();reg.addEventListener("updatefound",()=>{const worker=reg.installing;if(!worker)return;worker.addEventListener("statechange",()=>{if(worker.state==="installed"&&navigator.serviceWorker.controller){worker.postMessage("SKIP_WAITING");}});});}).catch(()=>{});});}</script><script>
+(()=> {
+ const root=document.querySelector('main.wrap'); if(!root || root.dataset.desktopReady) return; root.dataset.desktopReady='1';
+ const top=root.querySelector('.top'), oldNav=root.querySelector('.dashboard-tabs'), stats=document.getElementById('statusGrid');
+ const auth=document.getElementById('auth'), control=document.getElementById('control'), chat=document.getElementById('chatPanel'), money=document.getElementById('moneyPanel'), command=document.getElementById('commandPanel'), events=document.getElementById('eventsPanel'), toast=document.getElementById('toast');
+ const shell=document.createElement('div'); shell.className='fr-shell';
+ const layout=document.createElement('div'); layout.className='fr-layout';
+ const side=document.createElement('aside'); side.className='fr-side'; side.innerHTML='<div class="fr-side-title">Live-Status</div><div class="fr-side-foot">Lokale Desktop-App · Einstellungen werden auf diesem PC gespeichert.</div>';
+ const main=document.createElement('section'); main.className='fr-main';
+ const nav=document.createElement('nav'); nav.className='fr-nav'; nav.setAttribute('aria-label','App-Navigation');
+ const pages=document.createElement('div'); pages.className='fr-pages';
+ const defs=[['overview','Übersicht','Dein FrozenRun auf einen Blick.'],['control','Steuerung','Bot starten, stoppen und Aktionen ausführen.'],['chat','Minecraft-Chat','Nachrichten live lesen und senden.'],['tools','Werkzeuge','Geld senden, Befehle und Ereignisse.'],['settings','Einstellungen','Darstellung und Verhalten der Desktop-Oberfläche.']];
+ const pageMap={};
+ defs.forEach(([id,label,desc],i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',()=>activate(id));nav.appendChild(btn);const page=document.createElement('section');page.className='fr-page'+(i===0?' active':'');page.dataset.page=id;page.innerHTML='<h1>'+label+'</h1><p class="fr-description">'+desc+'</p>';pages.appendChild(page);pageMap[id]={btn,page};});
+ function move(node,id){if(node)pageMap[id].page.appendChild(node);}
+ if(top){top.classList.add('fr-topbar');shell.appendChild(top);}
+ layout.append(side,main);main.append(nav,pages);shell.append(layout);root.replaceWith(shell);
+ if(stats)side.insertBefore(stats,side.firstChild.nextSibling);
+ if(auth)pageMap.overview.page.appendChild(auth);
+ const overview=document.createElement('div');overview.className='card';overview.innerHTML='<strong>Willkommen bei FrozenRun</strong><p style="color:#9eafd0;margin-bottom:0">Wähle links oben einen Bereich. Der Status in der Seitenleiste aktualisiert sich automatisch.</p>';pageMap.overview.page.appendChild(overview);
+ move(control,'control');move(command,'control');move(chat,'chat');move(money,'tools');move(events,'tools');
+ const settings=document.createElement('div');settings.className='fr-settings';settings.innerHTML=
+ '<div class="fr-setting"><div><label for="fr-theme">Farbschema</label><small>Darstellung dieser App auf diesem PC.</small></div><select id="fr-theme"><option value="dark">Dunkel</option><option value="light">Hell</option><option value="system">Systemstandard</option></select></div>'+
+ '<div class="fr-setting"><div><label for="fr-density">Abstand</label><small>Bestimmt, wie kompakt die Bedienoberfläche ist.</small></div><select id="fr-density"><option value="normal">Normal</option><option value="compact">Kompakt</option></select></div>'+
+ '<p class="fr-settings-note">Diese Einstellungen verändern nur die Darstellung. Minecraft-Serverdaten, Kontodaten und Autostart werden hier nicht verändert.</p>';
+ pageMap.settings.page.appendChild(settings);
+ const theme=document.getElementById('fr-theme'),density=document.getElementById('fr-density');
+ function setTheme(v){document.querySelector('.fr-shell').dataset.frTheme=v;}
+ function setDensity(v){document.querySelector('.fr-shell').dataset.density=v;}
+ try{theme.value=localStorage.getItem('frozenrun.theme')||'dark';density.value=localStorage.getItem('frozenrun.density')||'normal';}catch{}
+ setTheme(theme.value);setDensity(density.value);
+ theme.addEventListener('change',()=>{setTheme(theme.value);try{localStorage.setItem('frozenrun.theme',theme.value)}catch{}});
+ density.addEventListener('change',()=>{setDensity(density.value);try{localStorage.setItem('frozenrun.density',density.value)}catch{}});
+ const style=document.createElement('style');style.textContent='.fr-shell[data-density="compact"] .fr-main{padding:12px}.fr-shell[data-density="compact"] .fr-page .card,.fr-shell[data-density="compact"] .fr-page #control,.fr-shell[data-density="compact"] .fr-page #chatPanel,.fr-shell[data-density="compact"] .fr-page #moneyPanel,.fr-shell[data-density="compact"] .fr-page #commandPanel,.fr-shell[data-density="compact"] .fr-page #eventsPanel{padding:10px!important}.fr-shell[data-fr-theme="light"]{background:#e8edf7!important;color:#17233a!important}.fr-shell[data-fr-theme="light"] .fr-topbar,.fr-shell[data-fr-theme="light"] .fr-side{background:#e1e8f4!important;color:#17233a!important}.fr-shell[data-fr-theme="light"] .fr-main{background:#edf2fa!important}.fr-shell[data-fr-theme="light"] .fr-page h1{color:#17233a}.fr-shell[data-fr-theme="light"] .fr-page .card,.fr-shell[data-fr-theme="light"] .fr-page #control,.fr-shell[data-fr-theme="light"] .fr-page #chatPanel,.fr-shell[data-fr-theme="light"] .fr-page #moneyPanel,.fr-shell[data-fr-theme="light"] .fr-page #commandPanel,.fr-shell[data-fr-theme="light"] .fr-page #eventsPanel,.fr-shell[data-fr-theme="light"] .fr-setting{background:#fff!important;color:#17233a!important;border-color:#c5d0e2!important}.fr-shell[data-fr-theme="light"] .fr-setting label,.fr-shell[data-fr-theme="light"] .fr-page h2{color:#17233a}.fr-shell[data-fr-theme="light"] .fr-nav button{background:#fff;color:#17233a;border-color:#c5d0e2}.fr-shell[data-fr-theme="light"] .fr-nav button.active{background:#315cba;color:#fff}.fr-shell[data-fr-theme="light"] .fr-side #statusGrid .card{background:#fff!important;color:#17233a}.fr-shell[data-fr-theme="light"] .fr-side #statusGrid .value{color:#17233a}';document.head.appendChild(style);
+ function activate(id){Object.entries(pageMap).forEach(([key,v])=>{v.page.classList.toggle('active',key===id);v.btn.classList.toggle('active',key===id);});try{localStorage.setItem('frozenrun.lastPage',id)}catch{}}
+ let last='overview';try{const saved=localStorage.getItem('frozenrun.lastPage');if(pageMap[saved])last=saved}catch{}activate(last);
+ if(toast)document.body.appendChild(toast);
+})();
+</script></body></html>`;
 // ============================================================
 // HTTP API
 // ============================================================
