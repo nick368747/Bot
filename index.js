@@ -1897,7 +1897,7 @@ if (req.method === "GET" && (url === "/chat" || url === "/chat/")) {
     return res.end();
   }
   try {
-    const chatPage = fs.readFileSync(path.join(__dirname, "public", "v4", "chat.html"));
+    const chatPage = fs.readFileSync(path.join(__dirname, "desktop", "ui", "chat.html"));
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -1918,7 +1918,7 @@ if (req.method === "GET" && (url === "/world" || url === "/world/")) {
     return res.end();
   }
   try {
-    const worldPage = fs.readFileSync(path.join(__dirname, "public", "v4", "world.html"));
+    const worldPage = fs.readFileSync(path.join(__dirname, "desktop", "ui", "world.html"));
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -1938,7 +1938,7 @@ if (req.method === "GET" && (url === "/v4" || url === "/v4/")) {
     return res.end();
   }
   try {
-    const dashboard = fs.readFileSync(path.join(__dirname, "public", "v4", "index.html"));
+    const dashboard = fs.readFileSync(path.join(__dirname, "desktop", "ui", "index.html"));
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -1957,7 +1957,7 @@ if (req.method === "GET" && (url === "/v3" || url === "/v3/")) {
 }
 if (req.method === "GET" && (url === "/gast" || url === "/gast/")) {
   try {
-    const dashboard = fs.readFileSync(path.join(__dirname, "public", "v4", "index.html"));
+    const dashboard = fs.readFileSync(path.join(__dirname, "desktop", "ui", "index.html"));
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" });
     return res.end(dashboard);
   } catch (err) {
@@ -1980,7 +1980,7 @@ res.writeHead(302, { Location: "/login" });
 return res.end();
 }
 try {
-const dashboard = fs.readFileSync(path.join(__dirname, "public", "v4", "index.html"));
+const dashboard = fs.readFileSync(path.join(__dirname, "desktop", "ui", "index.html"));
 res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" });
 return res.end(dashboard);
 } catch (err) {
