@@ -2,7 +2,7 @@ name: Build FrozenRun Windows Installer
 on:
   workflow_dispatch:
   push:
-    branches: [desktop-app-migration]
+    branches: [desktop-app-migration, frozenrun-hardening-3.0.1]
     paths: ["desktop/**", "package.json", "index.js", ".github/workflows/windows-installer.yml", ".github/workflows/ci.yml"]
   pull_request:
     branches: [main]
