@@ -16,7 +16,7 @@ jobs:
           node-version: 24
       - run: npm install --no-audit --no-fund
       - name: Apply compatible dependency security fixes
-        run: npm audit fix --no-fund; if ($LASTEXITCODE -ne 0) { Write-Host 'Some advisories need explicit dependency updates; continuing to the blocking audit.' }
+        run: npm audit fix --no-fund; if ($LASTEXITCODE -ne 0) { Write-Host 'Some advisories need explicit dependency updates; continuing to the blocking audit.'; exit 0 }
       - name: Block high and critical dependency vulnerabilities
         run: npm audit --audit-level=high
       - run: npm run check
