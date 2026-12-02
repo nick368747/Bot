@@ -4,6 +4,8 @@ on:
   push:
     branches: [desktop-app-migration]
     paths: ["desktop/**", "package.json", "index.js", ".github/workflows/windows-installer.yml"]
+  pull_request:
+    branches: [main]
 jobs:
   build:
     runs-on: windows-latest
