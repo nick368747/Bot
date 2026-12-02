@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [desktop-app-migration, frozenrun-hardening-3.0.1, frozenrun-desktop-layout-3.0.2]
-    paths: ["desktop/**", "package.json", "index.js", ".github/workflows/windows-installer.yml", ".github/workflows/ci.yml"]
+    paths: ["desktop/**", "package.json", "index.js", "tests/**", ".github/workflows/windows-installer.yml", ".github/workflows/ci.yml"]
   pull_request:
     branches: [main]
 jobs:
