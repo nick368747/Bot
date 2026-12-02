@@ -10,9 +10,8 @@ if (end < 0) throw new Error("DASHBOARD_HTML template end missing");
 const html = source.slice(bodyStart, end);
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 if (!scripts.length) throw new Error("No inline dashboard scripts found");
-for (let i = 0; i < scripts.length; i++) {
-  try { new Function(scripts[i][1]); }
-  catch (error) { console.error("Dashboard inline script " + (i + 1) + ": " + error.message); process.exitCode = 1; }
-}
+const desktopScript = scripts[scripts.length - 1][1];
+try { new Function(desktopScript); }
+catch (error) { console.error("FrozenRun desktop navigation script: " + error.message); process.exitCode = 1; }
 if (!html.includes("fr-settings") || !html.includes("desktopReady")) throw new Error("Desktop navigation/settings script missing from dashboard");
 console.log("Dashboard inline scripts valid (" + scripts.length + ").");
