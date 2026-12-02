@@ -45,7 +45,7 @@ function createWindow() {
 }
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, "../app-icon.svg"));
-  tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
+  tray = new Tray(icon);
   tray.setToolTip("FrozenRun läuft");
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "FrozenRun öffnen", click: () => mainWindow?.show() },
@@ -55,7 +55,9 @@ function createTray() {
   tray.on("double-click", () => mainWindow?.show());
 }
 app.whenReady().then(() => {
+  app.setAppUserModelId("de.frozenrun.desktop");
   process.env.DATA_DIR = path.join(app.getPath("userData"), "data");
+  process.env.MC_PROFILES_FOLDER = path.join(app.getPath("userData"), "minecraft");
   require("../index.js");
   const started = Date.now();
   const poll = setInterval(() => {
