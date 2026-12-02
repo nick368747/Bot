@@ -11,7 +11,7 @@ const { Client: DiscordClient, GatewayIntentBits, Events, REST, Routes, SlashCom
 // ============================================================
 // FrozenRun – lokale Desktop-Steuerung mit optionaler Discord-Anbindung
 // ============================================================
-const APP_VERSION = String(process.env.APP_VERSION || "2.1.1").trim().slice(0, 32);
+const APP_VERSION = String(process.env.APP_VERSION || "3.0.2").trim().slice(0, 32);
 const PUBLIC_URL = String(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "https://bot-drgg.onrender.com").trim().replace(/\/+$/, "");
 const PORT = Number(process.env.PORT || 10000);
 const HOST = String(process.env.HOST || "127.0.0.1").trim() || "127.0.0.1";
@@ -1017,7 +1017,7 @@ main><script>
  '<p class="fr-settings-note">Diese Einstellungen verändern nur die Darstellung. Minecraft-Serverdaten, Kontodaten und Autostart werden hier nicht verändert.</p>';
  pageMap.settings.page.appendChild(settings);
  const theme=document.getElementById('fr-theme'),density=document.getElementById('fr-density');
- function setTheme(v){document.body.dataset.frTheme=v;document.querySelector('.fr-shell').style.filter=v==='light'?'brightness(1.28) saturate(.72)': '';if(v==='system')document.querySelector('.fr-shell').style.filter='';}
+ function setTheme(v){document.querySelector('.fr-shell').dataset.frTheme=v;}
  function setDensity(v){document.querySelector('.fr-shell').dataset.density=v;}
  try{theme.value=localStorage.getItem('frozenrun.theme')||'dark';density.value=localStorage.getItem('frozenrun.density')||'normal';}catch{}
  setTheme(theme.value);setDensity(density.value);
