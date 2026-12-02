@@ -34,3 +34,32 @@ jobs:
       - name: Check inline dashboard scripts
         run: |
           node -e 'const fs=require("node:fs"); for (const file of ["desktop/ui/index.html","desktop/ui/chat.html","desktop/ui/world.html"]) { const html=fs.readFileSync(file,"utf8"); const scripts=html.split("<script").slice(1).map(part=>part.split("</script>")[0].replace(/^[^>]*>/,"")); for (let i=0;i<scripts.length;i++) { try { new Function(scripts[i]); } catch (error) { console.error(file+" inline script "+(i+1)+": "+error.message); process.exitCode=1; } } }'
+
+  windows-installer:
+    name: Windows desktop installer and security audit
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Apply non-breaking dependency security fixes
+        run: npm audit fix --no-fund
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Check syntax
+        run: npm run check
+      - name: Run API smoke tests
+        run: npm run smoke
+      - name: Build Windows installer
+        run: npm run dist:win
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: FrozenRun-Windows-Installer
+          path: dist/*.exe
+          if-no-files-found: error
