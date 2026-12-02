@@ -1,0 +1,18 @@
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const source = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8");
+const start = source.indexOf("const DASHBOARD_HTML = `");
+if (start < 0) throw new Error("DASHBOARD_HTML template missing");
+const bodyStart = source.indexOf("\n", start);
+const end = source.indexOf("`;", bodyStart);
+if (end < 0) throw new Error("DASHBOARD_HTML template end missing");
+const html = source.slice(bodyStart, end);
+const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+if (!scripts.length) throw new Error("No inline dashboard scripts found");
+for (let i = 0; i < scripts.length; i++) {
+  try { new Function(scripts[i][1]); }
+  catch (error) { console.error("Dashboard inline script " + (i + 1) + ": " + error.message); process.exitCode = 1; }
+}
+if (!html.includes("fr-settings") || !html.includes("desktopReady")) throw new Error("Desktop navigation/settings script missing from dashboard");
+console.log("Dashboard inline scripts valid (" + scripts.length + ").");
