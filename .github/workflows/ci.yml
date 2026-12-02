@@ -2,7 +2,7 @@ name: FrozenRun CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, frozenrun-hardening-3.0.1]
   pull_request:
     branches: [main]
 
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   syntax:
-    name: Node.js syntax and dependency check
+    name: Node.js 24 syntax and dependency check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -20,7 +20,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
