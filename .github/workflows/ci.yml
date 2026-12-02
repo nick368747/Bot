@@ -2,7 +2,7 @@ name: FrozenRun CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, frozenrun-hardening-3.0.1]
   pull_request:
     branches: [main]
 
