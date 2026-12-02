@@ -5,7 +5,7 @@ const source = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8");
 const start = source.indexOf("const DASHBOARD_HTML = `");
 if (start < 0) throw new Error("DASHBOARD_HTML template missing");
 const bodyStart = source.indexOf("\n", start);
-const end = source.indexOf("`;", bodyStart);
+const end = source.indexOf("</body></html>`;", bodyStart);
 if (end < 0) throw new Error("DASHBOARD_HTML template end missing");
 const html = source.slice(bodyStart, end);
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
