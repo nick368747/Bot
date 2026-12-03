@@ -35,7 +35,7 @@ jobs:
           $tagVersion = $env:GITHUB_REF_NAME -replace '^v', ''
           if ($tagVersion -ne $packageVersion) { throw "Tag v$tagVersion does not match package version $packageVersion" }
       - name: Build installer for CI artifact
-        if: "!startsWith(github.ref, 'refs/tags/v')"
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         run: npm run dist:win
       - name: Build and publish release for automatic updates
         if: startsWith(github.ref, 'refs/tags/v')
