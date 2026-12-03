@@ -70,6 +70,10 @@ async function run() {
     assert.equal(dashboard.status, 200, "dashboard HTML serves");
     const html = await dashboard.text();
     assert.ok(html.includes("System-Ereignisse"), "dashboard retains system events");
+    assert.ok(html.includes("settingsPanel"), "desktop dashboard contains settings page");
+    assert.ok(html.includes("settingsNav"), "desktop dashboard contains sidebar settings navigation");
+    assert.ok(html.includes("soundSetting"), "desktop dashboard contains click sound control");
+    assert.ok(html.includes("world3dToggle"), "desktop dashboard contains 3D on/off control");
     assert.ok(!html.includes("Letzte Discord-/Systemmeldungen"), "duplicate Discord feed is removed");
     assert.ok(!html.includes('id="discordFeed"'), "obsolete duplicate feed element is removed");
     console.log("FrozenRun smoke tests passed: startup, login/session, protected API, status, 3D toggle on/off, Discord status, dashboard HTML.");
