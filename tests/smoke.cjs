@@ -46,6 +46,15 @@ async function run() {
     const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
     assert.match(cookie, /^frozenrun_session=/, "login creates session cookie");
     const authHeaders = { cookie };
+    const uiSettingsResponse = await request("/api/ui-settings", { headers: authHeaders });
+    assert.equal(uiSettingsResponse.status, 200, "authenticated UI settings endpoint works");
+    const defaultUiSettings = await uiSettingsResponse.json();
+    assert.equal(defaultUiSettings.settings.theme, "dark", "dark mode is the default");
+    assert.equal(defaultUiSettings.settings.clickSounds, true, "click sounds are enabled by default");
+    const saveUiSettings = await request("/api/ui-settings", { method: "POST", headers: { ...authHeaders, origin: base, "content-type": "application/json" }, body: JSON.stringify({ theme: "light", density: "compact", clickSounds: false }) });
+    assert.equal(saveUiSettings.status, 200, "UI settings can be saved");
+    const savedUiSettings = await (await request("/api/ui-settings", { headers: authHeaders })).json();
+    assert.deepEqual(savedUiSettings.settings, { theme: "light", density: "compact", clickSounds: false }, "UI settings persist in the local data directory");
     const status = await request("/api/status", { headers: authHeaders });
     assert.equal(status.status, 200, "authenticated status endpoint works");
     const statusData = await status.json();
