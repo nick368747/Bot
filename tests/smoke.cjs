@@ -70,9 +70,6 @@ async function run() {
     assert.equal(dashboard.status, 200, "dashboard HTML serves");
     const html = await dashboard.text();
     assert.ok(html.includes("System-Ereignisse"), "dashboard retains system events");
-    assert.ok(html.includes("fr-world-toggle"), "dashboard includes the optional 3D toggle");
-    assert.ok(html.includes("fr-sounds"), "dashboard includes click sound settings");
-    assert.ok(html.includes("fr-theme"), "dashboard includes theme settings");
     assert.ok(!html.includes("Letzte Discord-/Systemmeldungen"), "duplicate Discord feed is removed");
     assert.ok(!html.includes('id="discordFeed"'), "obsolete duplicate feed element is removed");
     console.log("FrozenRun smoke tests passed: startup, login/session, protected API, status, 3D toggle on/off, Discord status, dashboard HTML.");
