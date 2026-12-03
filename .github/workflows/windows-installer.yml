@@ -2,13 +2,19 @@ name: Build FrozenRun Windows Installer
 on:
   workflow_dispatch:
   push:
-    branches: [desktop-app-migration, frozenrun-hardening-3.0.1, frozenrun-desktop-layout-3.0.2]
+    branches: [desktop-app-migration, frozenrun-hardening-3.0.1, frozenrun-desktop-layout-3.0.2, frozenrun-auto-update-3.0.3]
+    tags: ["v*"]
     paths: ["desktop/**", "package.json", "index.js", "tests/**", ".github/workflows/windows-installer.yml", ".github/workflows/ci.yml"]
   pull_request:
     branches: [main]
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,7 +27,19 @@ jobs:
         run: npm audit --audit-level=high
       - run: npm run check
       - run: npm run smoke
-      - run: npm run dist:win
+      - name: Verify release tag matches app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $packageVersion = (Get-Content package.json | ConvertFrom-Json).version
+          $tagVersion = $env:GITHUB_REF_NAME -replace '^v', ''
+          if ($tagVersion -ne $packageVersion) { throw "Tag v$tagVersion does not match package version $packageVersion" }
+      - name: Build installer for CI artifact
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        run: npm run dist:win
+      - name: Build and publish release for automatic updates
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm run dist:win:publish
       - name: Generate SHA-256 checksums
         shell: pwsh
         run: Get-ChildItem dist/*.exe | ForEach-Object { $hash = Get-FileHash $_.FullName -Algorithm SHA256; "$($hash.Hash)  $($_.Name)" | Out-File -FilePath dist/SHA256SUMS.txt -Append -Encoding ascii }
