@@ -1,6 +1,6 @@
 {
   "name": "frozenrun-desktop",
-  "version": "3.0.0",
+  "version": "3.0.3",
   "private": true,
   "description": "FrozenRun Windows Desktop App",
   "main": "desktop/main.cjs",
@@ -9,10 +9,11 @@
   },
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js && node --check desktop/main.cjs",
+    "check": "node --check index.js && node --check desktop/main.cjs && node tests/dashboard-script.cjs",
     "smoke": "node tests/smoke.cjs",
     "desktop": "electron .",
-    "dist:win": "electron-builder --win nsis --publish never"
+    "dist:win": "electron-builder --win nsis --publish never",
+    "dist:win:publish": "electron-builder --win nsis --publish always"
   },
   "dependencies": {
     "bedrock-protocol": "3.61.0",
@@ -20,7 +21,8 @@
     "discord.js": "^14.27.0",
     "prismarine-chunk": "1.41.0",
     "prismarine-registry": "1.12.0",
-    "vec3": "0.1.3"
+    "vec3": "0.1.3",
+    "electron-updater": "6.8.11"
   },
   "devDependencies": {
     "electron": "45.6.0",
@@ -56,6 +58,20 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "nick368747",
+        "repo": "Bot",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "overrides": {
+    "axios": "1.21.1",
+    "minimatch": "11.0.8",
+    "tar": "8.0.5",
+    "uuid": "11.1.1"
   }
 }

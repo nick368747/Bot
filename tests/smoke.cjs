@@ -33,7 +33,7 @@ async function run() {
     assert.equal(unauth.status, 401, "dashboard API rejects unauthenticated access");
     for (const route of ["/api/minecraft/start", "/api/minecraft/stop", "/api/minecraft/reconnect",
       "/api/minecraft/home", "/api/minecraft/run", "/api/minecraft/stoprun", "/api/minecraft/auth",
-      "/api/minecraft/chat", "/api/minecraft/pay", "/api/minecraft/command", "/api/discord/test", "/api/world3d"]) {
+      "/api/minecraft/chat", "/api/minecraft/pay", "/api/minecraft/command", "/api/discord/test", "/api/world3d", "/api/ui-settings"]) {
       const protectedResponse = await request(route, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       assert.equal(protectedResponse.status, 401, route + " rejects unauthenticated requests");
     }
@@ -46,6 +46,15 @@ async function run() {
     const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
     assert.match(cookie, /^frozenrun_session=/, "login creates session cookie");
     const authHeaders = { cookie };
+    const uiSettingsResponse = await request("/api/ui-settings", { headers: authHeaders });
+    assert.equal(uiSettingsResponse.status, 200, "authenticated UI settings endpoint works");
+    const defaultUiSettings = await uiSettingsResponse.json();
+    assert.equal(defaultUiSettings.settings.theme, "dark", "dark mode is the default");
+    assert.equal(defaultUiSettings.settings.clickSounds, true, "click sounds are enabled by default");
+    const saveUiSettings = await request("/api/ui-settings", { method: "POST", headers: { ...authHeaders, origin: base, "content-type": "application/json" }, body: JSON.stringify({ theme: "light", density: "compact", clickSounds: false }) });
+    assert.equal(saveUiSettings.status, 200, "UI settings can be saved");
+    const savedUiSettings = await (await request("/api/ui-settings", { headers: authHeaders })).json();
+    assert.deepEqual(savedUiSettings.settings, { theme: "light", density: "compact", clickSounds: false }, "UI settings persist in the local data directory");
     const status = await request("/api/status", { headers: authHeaders });
     assert.equal(status.status, 200, "authenticated status endpoint works");
     const statusData = await status.json();
@@ -70,6 +79,10 @@ async function run() {
     assert.equal(dashboard.status, 200, "dashboard HTML serves");
     const html = await dashboard.text();
     assert.ok(html.includes("System-Ereignisse"), "dashboard retains system events");
+    assert.ok(html.includes("settingsPanel"), "desktop dashboard contains settings page");
+    assert.ok(html.includes("settingsNav"), "desktop dashboard contains sidebar settings navigation");
+    assert.ok(html.includes("soundSetting"), "desktop dashboard contains click sound control");
+    assert.ok(html.includes("world3dToggle"), "desktop dashboard contains 3D on/off control");
     assert.ok(!html.includes("Letzte Discord-/Systemmeldungen"), "duplicate Discord feed is removed");
     assert.ok(!html.includes('id="discordFeed"'), "obsolete duplicate feed element is removed");
     console.log("FrozenRun smoke tests passed: startup, login/session, protected API, status, 3D toggle on/off, Discord status, dashboard HTML.");
