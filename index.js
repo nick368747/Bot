@@ -142,6 +142,18 @@ let discordDashboardMessage = null;
 let discordUptimeMessage = null;
 // 3D ist standardmäßig ausgeschaltet und kann im Dashboard aktiviert werden.
 const world3DSettingsFile = path.join(process.env.DATA_DIR || __dirname, "frozenrun-world3d.json");
+const uiSettingsFile = path.join(process.env.DATA_DIR || __dirname, "frozenrun-ui-settings.json");
+function readUiSettings() {
+  const defaults = { theme: "dark", density: "comfortable", clickSounds: true };
+  try {
+    const saved = JSON.parse(fs.readFileSync(uiSettingsFile, "utf8"));
+    return {
+      theme: ["dark", "light", "system"].includes(saved.theme) ? saved.theme : defaults.theme,
+      density: ["comfortable", "compact"].includes(saved.density) ? saved.density : defaults.density,
+      clickSounds: typeof saved.clickSounds === "boolean" ? saved.clickSounds : defaults.clickSounds
+    };
+  } catch { return defaults; }
+}
 let world3DEnabled = false;
 try { world3DEnabled = JSON.parse(fs.readFileSync(world3DSettingsFile, "utf8")).enabled === true; } catch {}
 // Tatsächliche Bedrock-Welt für die Bildschirm-Ansicht.
@@ -2114,6 +2126,30 @@ if (req.method === "GET" && url === "/api/guest/discord/status") {
 if (req.method === "GET" && url === "/api/status") {
 if (!requireSession(req, res)) return;
 return json(res, 200, publicStatus());
+}
+if (req.method === "GET" && url === "/api/ui-settings") {
+  if (!requireSession(req, res)) return;
+  return json(res, 200, { ok: true, settings: readUiSettings() });
+}
+if (req.method === "POST" && url === "/api/ui-settings") {
+  if (!requireSession(req, res)) return;
+  if (req.headers.origin) {
+    try { if (new URL(req.headers.origin).host !== String(req.headers.host || "")) return json(res, 403, { ok: false, error: "Ungueltige Anfragequelle." }); }
+    catch { return json(res, 403, { ok: false, error: "Ungueltige Anfragequelle." }); }
+  }
+  try {
+    const data = await readJson(req);
+    const settings = {
+      theme: ["dark", "light", "system"].includes(data.theme) ? data.theme : "dark",
+      density: ["comfortable", "compact"].includes(data.density) ? data.density : "comfortable",
+      clickSounds: data.clickSounds !== false
+    };
+    fs.mkdirSync(path.dirname(uiSettingsFile), { recursive: true });
+    fs.writeFileSync(uiSettingsFile, JSON.stringify(settings), "utf8");
+    return json(res, 200, { ok: true, settings });
+  } catch (error) {
+    return json(res, 400, { ok: false, error: error?.message || "Einstellungen konnten nicht gespeichert werden." });
+  }
 }
 if (req.method === "GET" && url === "/api/view") {
 if (!requireSession(req, res)) return;
