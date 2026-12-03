@@ -14,4 +14,5 @@ const desktopScript = scripts[scripts.length - 1][1];
 try { new Function(desktopScript); }
 catch (error) { console.error("FrozenRun desktop navigation script: " + error.message); process.exitCode = 1; }
 if (!html.includes("fr-settings") || !html.includes("desktopReady")) throw new Error("Desktop navigation/settings script missing from dashboard");
+for (const feature of ["fr-world-toggle", "fr-world-setting", "fr-sounds", "frozenrun.clickSounds", "/api/world3d", "fr-world-frame"]) { if (!html.includes(feature)) throw new Error("Desktop feature missing: " + feature); }
 console.log("Dashboard inline scripts valid (" + scripts.length + ").");
