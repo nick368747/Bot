@@ -1890,7 +1890,7 @@ html,body{position:fixed!important;inset:0!important;width:100%!important;height
  defs.forEach(([id,label,desc],i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',()=>activate(id));nav.appendChild(btn);const page=document.createElement('section');page.className='fr-page'+(i===0?' active':'');page.dataset.page=id;page.innerHTML='<h1>'+label+'</h1><p class="fr-description">'+desc+'</p>';pages.appendChild(page);pageMap[id]={btn,page};});
  function move(node,id){if(node)pageMap[id].page.appendChild(node);}
  if(top){top.classList.add('fr-topbar');shell.appendChild(top);}
- layout.append(side,main);main.append(nav,pages);shell.append(layout);root.replaceWith(shell);
+ side.insertBefore(nav,side.lastElementChild);layout.append(side,main);main.append(pages);shell.append(layout);root.replaceWith(shell);
  if(stats)side.insertBefore(stats,side.firstChild.nextSibling);
  if(auth)pageMap.overview.page.appendChild(auth);
  const overview=document.createElement('div');overview.className='card';overview.innerHTML='<strong>Willkommen bei FrozenRun</strong><p style="color:#9eafd0;margin-bottom:0">Wähle links oben einen Bereich. Der Status in der Seitenleiste aktualisiert sich automatisch.</p>';pageMap.overview.page.appendChild(overview);
@@ -1960,6 +1960,7 @@ if (req.method === "GET" && (url === "/world" || url === "/world/")) {
   }
   try {
     const worldPage = fs.readFileSync(path.join(__dirname, "desktop", "ui", "world.html"));
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
