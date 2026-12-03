@@ -126,7 +126,7 @@ document.addEventListener("visibilitychange",()=>{
  const guest=location.pathname==='/gast';
  const worldCard=document.getElementById('world3dCard');if(worldCard&&settings)settings.appendChild(worldCard);
  if(settingsButton&&!guest){settingsButton.addEventListener('click',()=>{body.classList.add('settings-mode');settings.hidden=false;settingsButton.classList.add('active');nav.querySelectorAll('a').forEach(a=>a.classList.remove('active'));});}
- nav?.querySelectorAll('a[href="/"]').forEach(a=>a.addEventListener('click',()=>body.classList.remove('settings-mode')));
+ nav?.querySelectorAll('a[href="/"],a[href="#events"],a[href="#discord"]').forEach(a=>a.addEventListener('click',()=>body.classList.remove('settings-mode')));
  const theme=document.getElementById('themeSetting'),density=document.getElementById('densitySetting'),sound=document.getElementById('soundSetting');
  function read(k,d){try{return localStorage.getItem('frozenrun.'+k)||d}catch{return d}}
  function write(k,v){try{localStorage.setItem('frozenrun.'+k,v)}catch{}}
