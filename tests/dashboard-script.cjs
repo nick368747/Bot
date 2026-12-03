@@ -17,7 +17,7 @@ if (!html.includes("fr-settings") || !html.includes("desktopReady")) throw new E
 console.log("Dashboard and desktop UI scripts valid (" + scripts.length + ").");
 
 const desktopHtml = fs.readFileSync(path.join(__dirname, "..", "desktop", "ui", "index.html"), "utf8");
-const desktopScripts = [...desktopHtml.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+const desktopScripts = [...desktopHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 if (!desktopScripts.length) throw new Error("Desktop UI scripts missing");
 for (const [i, match] of desktopScripts.entries()) {
   try { new Function(match[1]); }
