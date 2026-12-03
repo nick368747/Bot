@@ -1,6 +1,7 @@
 "use strict";
 
-const { app, BrowserWindow, Tray, Menu, nativeImage, shell, session } = require("electron");
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, session, Notification } = require("electron");
+const { autoUpdater } = require("electron-updater");
 const crypto = require("node:crypto");
 const http = require("node:http");
 const net = require("node:net");
@@ -10,6 +11,7 @@ let mainWindow;
 let tray;
 let quitting = false;
 let port;
+let updateCheckTimer;
 const password = crypto.randomBytes(32).toString("base64url");
 const localOrigin = () => `http://127.0.0.1:${port}`;
 
@@ -118,6 +120,40 @@ function createWindow() {
   });
 }
 
+
+function startAutoUpdates() {
+  // Alte Dev-Builds und nicht unterstützte Plattformen prüfen keine Releases.
+  if (!app.isPackaged || process.platform !== "win32") return;
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.allowPrerelease = false;
+  autoUpdater.logger = console;
+
+  autoUpdater.on("update-downloaded", info => {
+    if (Notification.isSupported()) {
+      new Notification({
+        title: "FrozenRun-Update bereit",
+        body: `Version ${info.version} wird beim vollständigen Beenden installiert.`
+      }).show();
+    }
+  });
+
+  autoUpdater.on("error", error => {
+    console.error("FrozenRun-Aktualisierung:", error.message);
+  });
+
+  const checkForUpdates = () => {
+    autoUpdater.checkForUpdates().catch(error => {
+      console.error("FrozenRun-Updateprüfung fehlgeschlagen:", error.message);
+    });
+  };
+
+  // Erst nach dem Start prüfen; danach regelmäßig, ohne den Bot-Betrieb zu unterbrechen.
+  setTimeout(checkForUpdates, 15000);
+  updateCheckTimer = setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
+}
+
 function createTray() {
   const iconPath = path.join(__dirname, "../app-icon.svg");
   const icon = nativeImage.createFromPath(iconPath);
@@ -152,6 +188,7 @@ app.whenReady().then(async () => {
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
 
     require("../index.js");
+    startAutoUpdates();
 
     const started = Date.now();
     const poll = setInterval(() => {
@@ -179,4 +216,7 @@ app.whenReady().then(async () => {
 });
 
 app.on("activate", () => mainWindow?.show());
-app.on("before-quit", () => { quitting = true; });
+app.on("before-quit", () => {
+  quitting = true;
+  if (updateCheckTimer) clearInterval(updateCheckTimer);
+});
