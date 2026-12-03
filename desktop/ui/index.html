@@ -123,7 +123,8 @@ document.addEventListener("visibilitychange",()=>{
 
 (function(){
  const body=document.body,nav=document.querySelector('.nav'),settings=document.getElementById('settingsPanel'),settingsButton=document.getElementById('settingsNav');
- const guest=location.pathname==='/gast';\n const worldCard=document.getElementById('world3dCard');if(worldCard&&settings)settings.appendChild(worldCard);
+ const guest=location.pathname==='/gast';
+ const worldCard=document.getElementById('world3dCard');if(worldCard&&settings)settings.appendChild(worldCard);
  if(settingsButton&&!guest){settingsButton.addEventListener('click',()=>{body.classList.add('settings-mode');settings.hidden=false;settingsButton.classList.add('active');nav.querySelectorAll('a').forEach(a=>a.classList.remove('active'));});}
  nav?.querySelectorAll('a[href="/"]').forEach(a=>a.addEventListener('click',()=>body.classList.remove('settings-mode')));
  const theme=document.getElementById('themeSetting'),density=document.getElementById('densitySetting'),sound=document.getElementById('soundSetting');
