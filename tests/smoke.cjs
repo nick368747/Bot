@@ -33,7 +33,7 @@ async function run() {
     assert.equal(unauth.status, 401, "dashboard API rejects unauthenticated access");
     for (const route of ["/api/minecraft/start", "/api/minecraft/stop", "/api/minecraft/reconnect",
       "/api/minecraft/home", "/api/minecraft/run", "/api/minecraft/stoprun", "/api/minecraft/auth",
-      "/api/minecraft/chat", "/api/minecraft/pay", "/api/minecraft/command", "/api/discord/test", "/api/world3d"]) {
+      "/api/minecraft/chat", "/api/minecraft/pay", "/api/minecraft/command", "/api/discord/test", "/api/world3d", "/api/ui-settings"]) {
       const protectedResponse = await request(route, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       assert.equal(protectedResponse.status, 401, route + " rejects unauthenticated requests");
     }
