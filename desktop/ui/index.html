@@ -35,6 +35,22 @@ button,input{font:inherit}button{cursor:pointer}.shell{max-width:1500px;margin:a
 .guest-mode .nav a[href="/chat"],.guest-mode .nav a[href="/world"]{display:none!important}
 .guest-mode button:not(#refresh){pointer-events:none;opacity:.55}
 .guest-mode form{display:none!important}
+
+/* FrozenRun Desktop UI refinement */
+body{background:radial-gradient(ellipse at 15% -12%,#263d79 0,transparent 38%),radial-gradient(ellipse at 100% 0,#40225e 0,transparent 30%),#080d1b;color:#f3f6ff}
+.shell{max-width:1600px;min-height:100vh;padding:18px;display:grid;grid-template-columns:220px minmax(0,1fr);grid-template-areas:"top top" "nav hero" "nav guest" "nav world" "nav settings" "nav safety" "nav stats" "nav layout" "nav foot";gap:12px;align-items:start}
+.topbar{grid-area:top;margin:0;padding:10px 14px;border:1px solid #263653;border-radius:16px;background:rgba(13,21,39,.92)}
+.nav{grid-area:nav;position:sticky;top:12px;align-self:stretch;min-height:calc(100vh - 36px);display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:14px;border:1px solid #263653;border-radius:16px;background:rgba(13,21,39,.94);margin:0}
+.nav a,.nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid transparent;border-radius:11px;background:transparent;color:#b8c5e0;text-decoration:none;padding:11px 12px;font-weight:800}
+.nav a:hover,.nav a.active,.nav button:hover,.nav button.active{color:white;border-color:#648dff;background:#648dff20}
+.hero{grid-area:hero;margin:0;align-items:center}.guest-banner{grid-area:guest}.shell>#world3dCard{grid-area:world;margin:0!important}.shell>#settingsPanel{grid-area:settings;margin:0!important}.shell>#securityCard{grid-area:safety;margin:0!important}.shell>.stats{grid-area:stats;margin:0}.shell>.layout{grid-area:layout}.shell>.foot{grid-area:foot}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px 0;border-bottom:1px solid #263653}.setting-row:last-of-type{border-bottom:0}.setting-row strong{display:block}.setting-row small{display:block;color:#91a1bf;margin-top:4px;line-height:1.45}.setting-row select{min-width:170px;border:1px solid #263653;border-radius:10px;padding:10px;background:#0a1325;color:#f3f6ff}.setting-note{padding-top:14px;color:#91a1bf;font-size:12px;line-height:1.6}
+.switch{position:relative;display:inline-flex;flex:none}.switch input{position:absolute;opacity:0;width:1px;height:1px}.switch span{width:46px;height:26px;border-radius:30px;background:#34425b;border:1px solid #52617a;position:relative;cursor:pointer}.switch span:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#e8eefb;transition:.18s}.switch input:checked+span{background:#426fd1;border-color:#6e91e5}.switch input:checked+span:after{transform:translateX(20px)}
+body.settings-mode .hero,body.settings-mode #guestBanner,body.settings-mode #securityCard,body.settings-mode .stats,body.settings-mode .layout,body.settings-mode #world3dCard,body.settings-mode .foot{display:none!important}body.settings-mode #settingsPanel{display:block!important;grid-column:2;grid-row:2 / span 5}
+body[data-theme="light"]{background:#eef2f8;color:#18243a}body[data-theme="light"] .topbar,body[data-theme="light"] .nav,body[data-theme="light"] .card,body[data-theme="light"] .stat{background:#fff!important;color:#18243a!important;border-color:#ccd6e5!important}body[data-theme="light"] .nav a,body[data-theme="light"] .nav button{color:#34445f}body[data-theme="light"] .nav a.active,body[data-theme="light"] .nav a:hover,body[data-theme="light"] .nav button:hover,body[data-theme="light"] .nav button.active{background:#e7efff;color:#244a91;border-color:#a9bfe9}body[data-theme="light"] .muted,body[data-theme="light"] .setting-row small,body[data-theme="light"] .setting-note{color:#60708a}body[data-theme="light"] .setting-row select{background:#f4f7fc;color:#18243a;border-color:#ccd6e5}body[data-theme="light"] .form input{background:#f4f7fc;color:#18243a}
+body[data-density="compact"] .shell{gap:8px;padding:12px}body[data-density="compact"] .card,body[data-density="compact"] .stat{padding:12px}body[data-density="compact"] .nav a,body[data-density="compact"] .nav button{padding:8px 10px;min-height:38px}
+@media(max-width:980px){.shell{grid-template-columns:180px minmax(0,1fr);padding:10px}.nav{min-height:calc(100vh - 20px)}.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.shell{display:flex;flex-direction:column;padding:9px}.topbar{width:100%;flex-wrap:wrap}.nav{position:static;min-height:0;width:100%;flex-direction:row;overflow-x:auto;padding:7px}.nav a,.nav button{width:auto;flex:0 0 auto;white-space:nowrap;padding:9px 10px}.hero,.guest-banner,.shell>#world3dCard,.shell>#settingsPanel,.shell>#securityCard,.shell>.stats,.shell>.layout,.shell>.foot{width:100%}.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}body.settings-mode #settingsPanel{display:block!important;width:100%}.setting-row{align-items:flex-start}.setting-row select{min-width:130px}}
 </style>
 </head>
 <body>
@@ -42,8 +58,14 @@ button,input{font:inherit}button{cursor:pointer}.shell{max-width:1500px;margin:a
 <header class="topbar"><div class="brand"><div class="logo">FR</div><div><div class="brand-name">FROZENRUN</div><div class="brand-sub">BLOCK BANDE · CONTROL CENTER 4.0</div></div></div><div class="top-actions"><button class="btn" id="refresh">↻ Aktualisieren</button><button class="btn" id="logout">Abmelden ↗</button></div></header>
 <section class="hero"><div><div class="eyebrow">Manueller Betrieb · Sicherheitsmodus aktiv</div><h1>Du entscheidest. Jederzeit.</h1><div class="muted" id="sync">Minecraft startet ausschließlich nach deiner Bestätigung.</div></div><div class="tag" id="connectionTag">● INITIALISIERE</div></section>
 <section class="guest-banner" id="guestBanner"><strong>👁 Gastmodus – Nur ansehen</strong><span>Du kannst die Live-Daten und Meldungen einsehen. Steuerungen, Befehle und Eingaben sind deaktiviert.</span></section>
-<nav class="nav"><a class="active" href="/">◈ Übersicht</a><a href="/chat">▤ Chat & Befehle</a><a href="#events">◷ Ereignisse</a><a href="#discord">◉ Discord</a></nav>
-<section class="card" style="margin-bottom:15px"><div class="card-head"><h2>🌍 3D-Weltansicht</h2><span id="world3dState" class="tag offline">Deaktiviert</span></div><div class="muted" style="margin-bottom:12px">Optional zuschaltbar. Im ausgeschalteten Zustand werden keine Welt-Chunks verarbeitet.</div><button id="world3dToggle" class="btn" type="button">3D einschalten</button><a id="world3dOpen" class="btn" href="/world" style="display:none;margin-left:8px">3D-Welt öffnen</a></section><section class="card" style="margin-bottom:15px;border-color:#5b6f9c;background:linear-gradient(110deg,#172746,#171b35)"><div class="card-head"><h2>🛡 Sicherheitsmodus</h2><span class="tag online">AKTIV</span></div><div class="muted">Keine automatische Minecraft-Verbindung und kein automatischer Reconnect. Steueraktionen benötigen eine zusätzliche Bestätigung. Auch Befehle und Zahlungen werden vor dem Absenden bestätigt.</div></section><section class="stats">
+<nav class="nav" aria-label="Hauptnavigation"><a class="active" href="/">▦ Dashboard</a><a href="/chat">▤ Chat</a><a href="#events">◷ Ereignisse</a><a href="#discord">◉ Discord</a><button class="btn" id="settingsNav" type="button">⚙ Einstellungen</button></nav>
+<section class="card" id="world3dCard" style="margin-bottom:15px"><div class="card-head"><h2>🌍 3D-Weltansicht</h2><span id="world3dState" class="tag offline">Deaktiviert</span></div><div class="muted" style="margin-bottom:12px">Optional zuschaltbar. Im ausgeschalteten Zustand werden keine Welt-Chunks verarbeitet.</div><button id="world3dToggle" class="btn" type="button">3D einschalten</button><a id="world3dOpen" class="btn" href="/world" style="display:none;margin-left:8px">3D-Welt öffnen</a></section><section class="card" id="settingsPanel" hidden>
+<div class="card-head"><h2>⚙ Einstellungen</h2><span class="tag">LOKAL GESPEICHERT</span></div>
+<div class="setting-row"><div><strong>Farbschema</strong><small>Dark Mode, White Mode oder Systemeinstellung.</small></div><select id="themeSetting"><option value="dark">Dark Mode</option><option value="light">White Mode</option><option value="system">Systemstandard</option></select></div>
+<div class="setting-row"><div><strong>Layout</strong><small>Wähle mehr Platz oder eine kompakte Ansicht.</small></div><select id="densitySetting"><option value="comfortable">Übersichtlich</option><option value="compact">Kompakt</option></select></div>
+<div class="setting-row"><div><strong>Klick-Töne</strong><small>Dezente Töne beim Klicken auf Schaltflächen.</small></div><label class="switch"><input id="soundSetting" type="checkbox" checked><span></span></label></div>
+<div class="setting-note">Die Anzeige-Einstellungen werden lokal auf diesem PC gespeichert. Minecraft-Verbindungen und Bot-Aktionen werden dadurch nicht verändert.</div>
+</section><section class="card" style="margin-bottom:15px;border-color:#5b6f9c;background:linear-gradient(110deg,#172746,#171b35)"><div class="card-head"><h2>🛡 Sicherheitsmodus</h2><span class="tag online">AKTIV</span></div><div class="muted">Keine automatische Minecraft-Verbindung und kein automatischer Reconnect. Steueraktionen benötigen eine zusätzliche Bestätigung. Auch Befehle und Zahlungen werden vor dem Absenden bestätigt.</div></section><section class="stats">
 <div class="stat" style="--glow:#48d6a1"><div class="stat-label">MINECRAFT STATUS</div><div class="stat-value" id="status">—</div><div class="stat-hint" id="statusHint">Warte auf Verbindung</div></div>
 <div class="stat" style="--glow:#648dff"><div class="stat-label">SESSION UPTIME</div><div class="stat-value" id="uptime">00:00:00</div><div class="stat-hint">Aktuelle Minecraft-Verbindung</div></div>
 <div class="stat" style="--glow:#a477ff"><div class="stat-label">KONTOSTAND</div><div class="stat-value" id="money">0 $</div><div class="stat-hint">Minecraft Guthaben</div></div>
@@ -98,5 +120,24 @@ document.addEventListener("visibilitychange",()=>{
     startDashboardPolling();
   }else stopDashboardPolling();
 });
+
+(function(){
+ const body=document.body,nav=document.querySelector('.nav'),settings=document.getElementById('settingsPanel'),settingsButton=document.getElementById('settingsNav');
+ const guest=location.pathname==='/gast';
+ if(settingsButton&&!guest){settingsButton.addEventListener('click',()=>{body.classList.add('settings-mode');settings.hidden=false;settingsButton.classList.add('active');nav.querySelectorAll('a').forEach(a=>a.classList.remove('active'));});}
+ nav?.querySelectorAll('a[href="/"]').forEach(a=>a.addEventListener('click',()=>body.classList.remove('settings-mode')));
+ const theme=document.getElementById('themeSetting'),density=document.getElementById('densitySetting'),sound=document.getElementById('soundSetting');
+ function read(k,d){try{return localStorage.getItem('frozenrun.'+k)||d}catch{return d}}
+ function write(k,v){try{localStorage.setItem('frozenrun.'+k,v)}catch{}}
+ theme.value=read('theme','dark');density.value=read('density','comfortable');sound.checked=read('clickSounds','true')!=='false';
+ function applyTheme(v){body.dataset.theme=v==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):v;}
+ applyTheme(theme.value);body.dataset.density=density.value;
+ theme.addEventListener('change',()=>{applyTheme(theme.value);write('theme',theme.value)});
+ density.addEventListener('change',()=>{body.dataset.density=density.value;write('density',density.value)});
+ sound.addEventListener('change',()=>write('clickSounds',String(sound.checked)));
+ function tone(){if(!sound.checked)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;const ctx=new Audio(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.setValueAtTime(660,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(520,ctx.currentTime+.06);gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.025,ctx.currentTime+.008);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.09);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.1);osc.onended=()=>ctx.close()}catch{}}
+ document.addEventListener('click',e=>{if(e.target.closest('button,.nav a'))tone()},true);
+ if(guest&&settingsButton)settingsButton.remove();
+})();
 </script>
 </body></html>
