@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d1b"><title>FrozenRun · Entwicklermodus</title>
+<style>
+:root{color-scheme:dark;--bg:#080d1b;--panel:#111a2d;--line:#263653;--muted:#91a1bf;--text:#f3f6ff;--blue:#648dff;--violet:#a477ff;--green:#48d6a1;--red:#ff718b}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--text);font:14px/1.5 Inter,system-ui,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 15% -12%,#263d79 0,transparent 38%),radial-gradient(ellipse at 100% 0,#40225e 0,transparent 30%),var(--bg)}
+.shell{max-width:1600px;margin:auto;padding:18px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:12px}.top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:#0d1527}.brand{display:flex;align-items:center;gap:12px;font-weight:950;letter-spacing:.13em}.logo{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,var(--blue),var(--violet))}
+nav{grid-row:2;display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:16px;background:#0d1527;min-height:calc(100vh - 100px)}nav a{padding:11px 12px;color:#b8c5e0;text-decoration:none;border:1px solid transparent;border-radius:11px;font-weight:800}nav a:hover,nav a.active{color:white;background:#648dff20;border-color:var(--blue)}
+main{min-width:0}.eyebrow{font-size:10px;letter-spacing:.2em;color:#a8baff;font-weight:850}h1{font-size:clamp(28px,4vw,42px);line-height:1.1;margin:7px 0}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:18px}.card{min-width:0;padding:18px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#151f35f2,#0d1527f5)}.card h2{font-size:15px;margin:0 0 6px}.field{display:grid;gap:6px;margin-top:12px}.field label{font-size:12px;color:#c4d0e7;font-weight:750}.field input{width:100%;min-width:0;padding:11px 12px;border:1px solid #334565;border-radius:10px;background:#080f1f;color:white;outline:none}.field input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #648dff20}.hint{font-size:11px;color:var(--muted)}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}.btn{border:1px solid var(--line);border-radius:11px;padding:10px 14px;background:#17233b;color:white;font-weight:800;cursor:pointer;text-decoration:none}.primary{border:0;background:linear-gradient(110deg,var(--blue),var(--violet))}.status{display:inline-flex;padding:5px 10px;border:1px solid var(--line);border-radius:20px;font-size:10px;color:var(--muted)}.notice{margin-top:14px;padding:12px;border:1px solid #287a60;border-radius:12px;background:#102c2a;color:#c9f8e6;font-size:12px}.toast{margin-top:12px;color:var(--green);min-height:20px}
+@media(max-width:850px){.shell{grid-template-columns:1fr;padding:10px}.top{grid-column:1}.shell>nav{grid-row:auto;min-height:0;flex-direction:row;overflow:auto;padding:7px}.shell>nav a{white-space:nowrap}.grid{grid-template-columns:1fr}}
+</style></head><body><div class="shell">
+<header class="top"><div class="brand"><span class="logo">FR</span><span>FROZENRUN <small style="display:block;color:var(--muted);font-size:9px">DEVELOPER CONTROL CENTER</small></span></div><a class="btn" href="/">Zur Übersicht</a></header>
+<nav aria-label="Hauptnavigation"><a href="/">▦ Dashboard</a><a href="/chat">▤ Minecraft-Chat</a><a class="active" href="/developer">⌘ Entwicklermodus</a><a href="/#events">◷ Protokolle</a></nav>
+<main><div class="eyebrow">TECHNISCHE ÜBERSICHT · LOKALE DESKTOP-APP</div><h1>Entwicklermodus</h1><p class="muted">Verbindungen, technische Einstellungen und Zugangsdaten für deinen Bot zentral verwalten.</p>
+<div class="grid">
+<section class="card"><h2>System & Sicherheit</h2><p class="muted">Die Konfiguration wird mit der Windows-Datenschutzfunktion verschlüsselt auf diesem PC gespeichert. Bereits gespeicherte Geheimnisse werden nicht erneut angezeigt.</p><div id="storageStatus" class="status">Prüfe sichere Speicherung …</div><div class="notice">Änderungen an Zugangsdaten werden nach einem Neustart von FrozenRun aktiv. Leere Felder lassen den bisherigen Wert unverändert.</div></section>
+<section class="card"><h2>Bot-Übersicht</h2><div class="field"><label>Minecraft-Verbindung</label><span id="mcState" class="status">Status wird geladen</span></div><div class="field"><label>Discord-Verbindung</label><span id="discordState" class="status">Status wird geladen</span></div><div class="field"><label>Letzter Fehler</label><span id="lastError" class="muted">—</span></div><div class="actions"><button class="btn" id="refresh" type="button">Status aktualisieren</button></div></section>
+<section class="card"><h2>Minecraft-Verbindung</h2>
+<div class="field"><label for="MC_HOST">Server-Adresse</label><input id="MC_HOST" placeholder="z. B. blockbande.de"></div>
+<div class="field"><label for="MC_PORT">Server-Port</label><input id="MC_PORT" inputmode="numeric" placeholder="19132"></div>
+<div class="field"><label for="MC_USERNAME">Bot-Spielername</label><input id="MC_USERNAME" placeholder="Minecraft-Spielername"></div>
+</section>
+<section class="card"><h2>Discord-Bot</h2>
+<div class="field"><label for="DISCORD_TOKEN">Bot-Token</label><input id="DISCORD_TOKEN" type="password" autocomplete="new-password" placeholder="Token einfügen · bleibt verborgen"></div>
+<div class="field"><label for="DISCORD_CLIENT_ID">Application / Client ID</label><input id="DISCORD_CLIENT_ID" placeholder="Discord Application ID"></div>
+<div class="field"><label for="DISCORD_GUILD_ID">Server / Guild ID</label><input id="DISCORD_GUILD_ID" placeholder="Discord Server ID"></div>
+</section>
+<section class="card"><h2>Discord-Kanäle</h2>
+<div class="field"><label for="DISCORD_CHAT_CHANNEL_ID">Minecraft-Chat-Kanal-ID</label><input id="DISCORD_CHAT_CHANNEL_ID" placeholder="Channel ID"></div>
+<div class="field"><label for="DISCORD_LOG_CHANNEL_ID">Protokoll-Kanal-ID</label><input id="DISCORD_LOG_CHANNEL_ID" placeholder="Channel ID"></div>
+<div class="field"><label for="DISCORD_DASHBOARD_CHANNEL_ID">Dashboard-Kanal-ID</label><input id="DISCORD_DASHBOARD_CHANNEL_ID" placeholder="Channel ID"></div>
+</section>
+<section class="card"><h2>Berechtigungen</h2>
+<div class="field"><label for="DISCORD_ALLOWED_USER_IDS">Erlaubte Discord User IDs</label><input id="DISCORD_ALLOWED_USER_IDS" placeholder="IDs mit Komma trennen"></div>
+<div class="field"><label for="DISCORD_ALLOWED_ROLE_IDS">Erlaubte Discord Role IDs</label><input id="DISCORD_ALLOWED_ROLE_IDS" placeholder="IDs mit Komma trennen"></div>
+<div class="hint">Wenn keine IDs gesetzt sind, verwendet der Bot die Serverberechtigung „Manage Server“.</div>
+</section></div>
+<div class="actions"><button class="btn primary" id="save" type="button">Zugangsdaten sicher speichern</button><button class="btn" id="restart" type="button">FrozenRun neu starten</button></div><div id="toast" class="toast" role="status"></div>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);
+const keys=["MC_HOST","MC_PORT","MC_USERNAME","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS"];
+function toast(v,bad=false){$("toast").textContent=v;$("toast").style.color=bad?"#ff718b":"#48d6a1"}
+async function api(url){const r=await fetch(url,{credentials:"same-origin",cache:"no-store"});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Anfrage fehlgeschlagen");return d}
+async function refresh(){try{const d=await api("/api/status");$("mcState").textContent=d.online?"Minecraft: Online":d.starting?"Minecraft: Verbindet":"Minecraft: Offline";$("discordState").textContent=d.discordReady?"Discord: Verbunden":"Discord: Nicht verbunden";$("lastError").textContent=d.lastError||"Kein Fehler gemeldet."}catch(e){$("lastError").textContent=e.message}}
+$("refresh").addEventListener("click",refresh);refresh();
+const bridge=window.frozenRunDesktop;
+if(!bridge){$("storageStatus").textContent="Nur in der installierten Windows-App verfügbar";$("save").disabled=true;$("restart").disabled=true;toast("Öffne den Entwicklermodus in der installierten FrozenRun-App.",true)}
+else{bridge.getBotConfigStatus().then(d=>{$("storageStatus").textContent=d.available?(d.configured?"Verschlüsselte Zugangsdaten vorhanden":"Sichere Speicherung verfügbar"):"Windows-Verschlüsselung nicht verfügbar";}).catch(e=>toast(e.message,true))}
+$("save").addEventListener("click",async()=>{if(!bridge)return;const data={};for(const key of keys)data[key]=$(key).value.trim();$("save").disabled=true;try{const result=await bridge.saveBotConfig(data);for(const key of keys)$(key).value="";toast("Zugangsdaten verschlüsselt gespeichert. Bitte FrozenRun neu starten.");$("storageStatus").textContent="Verschlüsselte Konfiguration gespeichert";}catch(e){toast(e.message,true)}finally{$("save").disabled=false}});
+$("restart").addEventListener("click",()=>{if(confirm("FrozenRun jetzt neu starten?"))location.href="/api/desktop/restart"});
+</script></body></html>
