@@ -1912,9 +1912,9 @@ html,body{position:fixed!important;inset:0!important;width:100%!important;height
  const main=document.createElement('section'); main.className='fr-main';
  const nav=document.createElement('nav'); nav.className='fr-nav'; nav.setAttribute('aria-label','App-Navigation');
  const pages=document.createElement('div'); pages.className='fr-pages';
- const defs=[['overview','Übersicht','Dein FrozenRun auf einen Blick.'],['control','Steuerung','Bot starten, stoppen und Aktionen ausführen.'],['chat','Minecraft-Chat','Nachrichten live lesen und senden.'],['tools','Werkzeuge','Geld senden, Befehle und Ereignisse.'],['settings','Einstellungen','Darstellung und Verhalten der Desktop-Oberfläche.']];
+ const defs=[['overview','Übersicht','Dein FrozenRun auf einen Blick.'],['control','Steuerung','Bot starten, stoppen und Aktionen ausführen.'],['chat','Minecraft-Chat','Nachrichten live lesen und senden.'],['tools','Werkzeuge','Geld senden, Befehle und Ereignisse.'],['settings','Einstellungen','Darstellung und Verhalten der Desktop-Oberfläche.'],['developer','Entwicklermodus','Technische Übersicht und Zugangsdaten verwalten.']];
  const pageMap={};
- defs.forEach(([id,label,desc],i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',()=>activate(id));nav.appendChild(btn);const page=document.createElement('section');page.className='fr-page'+(i===0?' active':'');page.dataset.page=id;page.innerHTML='<h1>'+label+'</h1><p class="fr-description">'+desc+'</p>';pages.appendChild(page);pageMap[id]={btn,page};});
+ defs.forEach(([id,label,desc],i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',()=>{if(id==='developer'){location.href='/developer';return;}activate(id)});nav.appendChild(btn);const page=document.createElement('section');page.className='fr-page'+(i===0?' active':'');page.dataset.page=id;page.innerHTML='<h1>'+label+'</h1><p class="fr-description">'+desc+'</p>';pages.appendChild(page);pageMap[id]={btn,page};});
  function move(node,id){if(node)pageMap[id].page.appendChild(node);}
  if(top){top.classList.add('fr-topbar');shell.appendChild(top);}
  layout.append(side,main);main.append(nav,pages);shell.append(layout);root.replaceWith(shell);
