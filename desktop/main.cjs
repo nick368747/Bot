@@ -267,7 +267,7 @@ app.whenReady().then(async () => {
         const raw = value?.[key];
         if (typeof raw === "string" && raw.trim()) next[key] = raw.trim().slice(0, key === "DISCORD_TOKEN" ? 256 : 200);
       }
-      if (next.MC_PORT && (!/^\\d+$/.test(next.MC_PORT) || Number(next.MC_PORT) < 1 || Number(next.MC_PORT) > 65535)) throw new Error("Minecraft-Port muss zwischen 1 und 65535 liegen.");
+      if (next.MC_PORT && (!/^[0-9]+$/.test(next.MC_PORT) || Number(next.MC_PORT) < 1 || Number(next.MC_PORT) > 65535)) throw new Error("Minecraft-Port muss zwischen 1 und 65535 liegen.");
       fs.mkdirSync(path.dirname(botConfigFile()), { recursive: true });
       fs.writeFileSync(botConfigFile(), safeStorage.encryptString(JSON.stringify(next)), { mode: 0o600 });
       return { ok: true, restartRequired: true };
