@@ -29,7 +29,7 @@ main{min-width:0}.eyebrow{font-size:10px;letter-spacing:.2em;color:#a8baff;font-
 <div class="field"><label for="DISCORD_LOG_CHANNEL_ID">Protokoll-Kanal-ID</label><input id="DISCORD_LOG_CHANNEL_ID" placeholder="Channel ID"></div>
 <div class="field"><label for="DISCORD_DASHBOARD_CHANNEL_ID">Dashboard-Kanal-ID</label><input id="DISCORD_DASHBOARD_CHANNEL_ID" placeholder="Channel ID"></div>
 </section>
-<section class="card"><h2>Berechtigungen</h2>
+<section class="card"><h2>Minecraft-Verhalten</h2><div class="field"><label for="MC_AUTH_FLOW">Anmeldeverfahren</label><input id="MC_AUTH_FLOW" placeholder="live"></div><div class="field"><label for="MC_AUTH_DEVICE">Gerät / Plattform</label><input id="MC_AUTH_DEVICE" placeholder="Nintendo"></div><div class="field"><label for="MONEY_TARGET">Ziel für Geld-Funktion</label><input id="MONEY_TARGET" placeholder="Spielername"></div><div class="field"><label for="TPA_PLAYER_NAME">TPA-Zielspieler</label><input id="TPA_PLAYER_NAME" placeholder="Spielername"></div></section><section class="card"><h2>Berechtigungen</h2>
 <div class="field"><label for="DISCORD_ALLOWED_USER_IDS">Erlaubte Discord User IDs</label><input id="DISCORD_ALLOWED_USER_IDS" placeholder="IDs mit Komma trennen"></div>
 <div class="field"><label for="DISCORD_ALLOWED_ROLE_IDS">Erlaubte Discord Role IDs</label><input id="DISCORD_ALLOWED_ROLE_IDS" placeholder="IDs mit Komma trennen"></div>
 <div class="hint">Wenn keine IDs gesetzt sind, verwendet der Bot die Serverberechtigung „Manage Server“.</div>
@@ -38,10 +38,10 @@ main{min-width:0}.eyebrow{font-size:10px;letter-spacing:.2em;color:#a8baff;font-
 </main></div>
 <script>
 const $=id=>document.getElementById(id);
-const keys=["MC_HOST","MC_PORT","MC_USERNAME","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS"];
+const keys=["MC_HOST","MC_PORT","MC_USERNAME","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
 function toast(v,bad=false){$("toast").textContent=v;$("toast").style.color=bad?"#ff718b":"#48d6a1"}
 async function api(url){const r=await fetch(url,{credentials:"same-origin",cache:"no-store"});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Anfrage fehlgeschlagen");return d}
-async function refresh(){try{const d=await api("/api/status");$("mcState").textContent=d.online?"Minecraft: Online":d.starting?"Minecraft: Verbindet":"Minecraft: Offline";$("discordState").textContent=d.discordReady?"Discord: Verbunden":"Discord: Nicht verbunden";$("lastError").textContent=d.lastError||"Kein Fehler gemeldet."}catch(e){$("lastError").textContent=e.message}}
+async function refresh(){try{const d=await api("/api/status");$("mcState").textContent=d.online?"Minecraft: Online":d.starting?"Minecraft: Verbindet":"Minecraft: Offline";$("discordState").textContent="Discord-Status: siehe Ereignisprotokoll";$("lastError").textContent=d.error||"Kein Fehler gemeldet."}catch(e){$("lastError").textContent=e.message}}
 $("refresh").addEventListener("click",refresh);refresh();
 const bridge=window.frozenRunDesktop;
 if(!bridge){$("storageStatus").textContent="Nur in der installierten Windows-App verfügbar";$("save").disabled=true;$("restart").disabled=true;toast("Öffne den Entwicklermodus in der installierten FrozenRun-App.",true)}
