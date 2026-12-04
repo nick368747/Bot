@@ -1979,6 +1979,14 @@ if (req.method === "GET" && (url === "/chat" || url === "/chat/")) {
     return json(res, 404, { ok: false, error: "FrozenRun Chat-Konsole fehlt." });
   }
 }
+if (req.method === "GET" && (url === "/developer" || url === "/developer/")) {
+  if (!getSession(req)) { res.writeHead(302, { Location: "/login?next=%2Fdeveloper" }); return res.end(); }
+  try {
+    const page = fs.readFileSync(path.join(__dirname, "desktop", "ui", "developer.html"));
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" });
+    return res.end(page);
+  } catch (err) { return json(res, 404, { ok: false, error: "Entwicklermodus fehlt." }); }
+}
 if (req.method === "GET" && (url === "/world" || url === "/world/")) {
   if (!world3DEnabled) { res.writeHead(302, { Location: "/" }); return res.end(); }
   if (!getSession(req)) {
