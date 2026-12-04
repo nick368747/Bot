@@ -3,12 +3,38 @@ const os = require("node:os");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { SerialQueue } = require("./lib/serial-queue.cjs");
 const bedrock = require("bedrock-protocol");
 const { Authflow, Titles } = require("prismarine-auth");
 const prismarineChunk = require("prismarine-chunk");
 const prismarineRegistry = require("prismarine-registry");
 const { Vec3 } = require("vec3");
 const { Client: DiscordClient, GatewayIntentBits, Events, REST, Routes, SlashCommandBuilder, PermissionFlagsBits, ActivityType, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require("discord.js");
+const cpuSnapshot = () => os.cpus().map(cpu => ({ ...cpu.times }));
+let previousCpuSnapshot = cpuSnapshot();
+let cpuMetrics = { percent: null, cores: previousCpuSnapshot.length, sampledAt: new Date().toISOString() };
+function refreshCpuMetrics() {
+  const next = cpuSnapshot();
+  let idle = 0;
+  let total = 0;
+  for (let i = 0; i < Math.min(previousCpuSnapshot.length, next.length); i++) {
+    const before = previousCpuSnapshot[i];
+    const after = next[i];
+    const deltaIdle = Math.max(0, after.idle - before.idle);
+    const deltaTotal = Object.keys(after).reduce((sum, key) => sum + Math.max(0, after[key] - before[key]), 0);
+    idle += deltaIdle;
+    total += deltaTotal;
+  }
+  previousCpuSnapshot = next;
+  cpuMetrics = {
+    percent: total > 0 ? Math.round((1 - idle / total) * 1000) / 10 : null,
+    cores: next.length,
+    sampledAt: new Date().toISOString()
+  };
+}
+const cpuMetricsTimer = setInterval(refreshCpuMetrics, 1000);
+cpuMetricsTimer.unref();
+
 // ============================================================
 // FrozenRun – lokale Desktop-Steuerung mit optionaler Discord-Anbindung
 // ============================================================
@@ -311,6 +337,7 @@ async function decodeSubChunk(packet) {
   if (!world3DEnabled || !ensureWorldParser() || !packet || packet.cache_enabled) return;
   const origin = packet.origin || {};
   const entries = Array.isArray(packet.entries) ? packet.entries : [];
+  const changedChunks = new Map();
   for (const entry of entries) {
     if (Number(entry.result) !== 1 || !Buffer.isBuffer(entry.payload)) continue;
     const blockX = Number(origin.x || 0) + Number(entry.dx || 0) * 16;
@@ -322,13 +349,15 @@ async function decodeSubChunk(packet) {
       const chunk = getOrCreateWorldChunk(chunkX, chunkZ);
       await chunk.networkDecodeSubChunkNoCache(sectionY, entry.payload);
       if (!world3DEnabled) return;
-      rebuildWorldSurface(chunkX, chunkZ, chunk);
-      pruneWorldChunks();
+      changedChunks.set(worldChunkKey(chunkX, chunkZ), { x: chunkX, z: chunkZ, chunk });
     } catch (err) {
       worldParserError = err?.message || String(err);
       addEvent("3D-SubChunk konnte nicht decodiert werden: " + worldParserError, "warning");
     }
   }
+  // Ein Chunk kann mehrere vertikale SubChunks enthalten: Oberfläche nur einmal neu berechnen.
+  for (const { x, z, chunk } of changedChunks.values()) rebuildWorldSurface(x, z, chunk);
+  if (changedChunks.size) pruneWorldChunks();
 }
 function resetWorldState() {
   worldChunks.clear();
@@ -575,8 +604,7 @@ return number;
 // ============================================================
 // Minecraft-Kommandos – serialisiert, damit Antworten nicht vermischt werden
 // ============================================================
-const commandQueue = [];
-let commandQueueRunning = false;
+const commandQueue = new SerialQueue(40);
 function minecraftCommandDirect(command) {
 return new Promise((resolve, reject) => {
 if (!mcBot || !mcOnline) return reject(new Error("Minecraft ist offline."));
@@ -593,6 +621,7 @@ fn(value);
 function listener(packet) {
 if (!packet || done) return;
 if (packet.origin?.uuid && String(packet.origin.uuid) !== String(minecraftUuid)) return;
+if (packet.origin?.request_id && String(packet.origin.request_id) !== requestId) return;
 let output = "";
 if (Array.isArray(packet.output)) {
 output = packet.output.map(item => {
@@ -605,7 +634,7 @@ output = packet.output;
 }
 finish(resolve, output);
 }
-const timeout = setTimeout(() => finish(resolve, null), 8000);
+const timeout = setTimeout(() => finish(reject, new Error(`Minecraft-Befehl hat nach 8 Sekunden keine Antwort geliefert: ${command}`)), 8000);
 mcBot.on("command_output", listener);
 try {
 mcBot.queue("command_request", {
@@ -625,27 +654,10 @@ finish(reject, err);
 });
 }
 function minecraftCommand(command) {
-return new Promise((resolve, reject) => {
-commandQueue.push({ command, resolve, reject });
-void processCommandQueue();
-});
-}
-async function processCommandQueue() {
-if (commandQueueRunning) return;
-commandQueueRunning = true;
-try {
-while (commandQueue.length) {
-const job = commandQueue.shift();
-if (!job) continue;
-try {
-job.resolve(await minecraftCommandDirect(job.command));
-} catch (err) {
-job.reject(err);
-}
-}
-} finally {
-commandQueueRunning = false;
-}
+const value = String(command || "").trim();
+if (!value || value.length > 256) return Promise.reject(new Error("Minecraft-Befehl ist leer oder länger als 256 Zeichen."));
+if (!mcBot || !mcOnline) return Promise.reject(new Error("Minecraft ist offline."));
+return commandQueue.enqueue(() => minecraftCommandDirect(value));
 }
 async function geldAktualisieren() {
 if (!mcOnline) return null;
@@ -852,6 +864,7 @@ client.on("close", () => {
 if (generation !== connectionGeneration) return;
 resetMinecraftState();
 resetWorldState();
+commandQueue.clear(new Error("Minecraft-Verbindung wurde getrennt."));
 connecting = false;
 mcBot = null;
 addEvent("Minecraft-Verbindung geschlossen.", "warning");
@@ -877,6 +890,7 @@ if (reconnectTimer) clearTimeout(reconnectTimer);
 reconnectTimer = null;
 connecting = false;
 laufenStoppen();
+commandQueue.clear(new Error("Minecraft-Bot wurde gestoppt."));
 if (mcBot) {
 try { mcBot.disconnect("FrozenRun gestoppt"); } catch {}
 }
@@ -2130,25 +2144,13 @@ return json(res, 200, publicStatus());
 }
 if (req.method === "GET" && url === "/api/system/metrics") {
   if (!requireSession(req, res)) return;
-  const sampleCpu = () => os.cpus().map(cpu => ({ ...cpu.times }));
-  const before = sampleCpu();
-  await new Promise(resolve => setTimeout(resolve, 250));
-  const after = sampleCpu();
-  let idle = 0, total = 0;
-  for (let i = 0; i < Math.min(before.length, after.length); i++) {
-    const a = before[i], b = after[i];
-    const deltaIdle = Math.max(0, b.idle - a.idle);
-    const deltaTotal = Object.keys(b).reduce((sum, key) => sum + Math.max(0, b[key] - a[key]), 0);
-    idle += deltaIdle;
-    total += deltaTotal;
-  }
   const memory = process.memoryUsage();
   const totalMemory = os.totalmem();
   const freeMemory = os.freemem();
   return json(res, 200, {
     ok: true,
-    sampledAt: new Date().toISOString(),
-    cpu: { percent: total > 0 ? Math.round((1 - idle / total) * 1000) / 10 : null, cores: after.length },
+    sampledAt: cpuMetrics.sampledAt,
+    cpu: { ...cpuMetrics },
     memory: {
       processRssBytes: memory.rss,
       processHeapUsedBytes: memory.heapUsed,
