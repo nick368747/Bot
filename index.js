@@ -1,4 +1,5 @@
 const http = require("http");
+const os = require("node:os");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -11,7 +12,7 @@ const { Client: DiscordClient, GatewayIntentBits, Events, REST, Routes, SlashCom
 // ============================================================
 // FrozenRun – lokale Desktop-Steuerung mit optionaler Discord-Anbindung
 // ============================================================
-const APP_VERSION = String(process.env.APP_VERSION || "3.0.2").trim().slice(0, 32);
+const APP_VERSION = String(process.env.APP_VERSION || require("./package.json").version).trim().slice(0, 32);
 const PUBLIC_URL = String(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "https://bot-drgg.onrender.com").trim().replace(/\/+$/, "");
 const PORT = Number(process.env.PORT || 10000);
 const HOST = String(process.env.HOST || "127.0.0.1").trim() || "127.0.0.1";
@@ -2126,6 +2127,39 @@ if (req.method === "GET" && url === "/api/guest/discord/status") {
 if (req.method === "GET" && url === "/api/status") {
 if (!requireSession(req, res)) return;
 return json(res, 200, publicStatus());
+}
+if (req.method === "GET" && url === "/api/system/metrics") {
+  if (!requireSession(req, res)) return;
+  const sampleCpu = () => os.cpus().map(cpu => ({ ...cpu.times }));
+  const before = sampleCpu();
+  await new Promise(resolve => setTimeout(resolve, 250));
+  const after = sampleCpu();
+  let idle = 0, total = 0;
+  for (let i = 0; i < Math.min(before.length, after.length); i++) {
+    const a = before[i], b = after[i];
+    const deltaIdle = Math.max(0, b.idle - a.idle);
+    const deltaTotal = Object.keys(b).reduce((sum, key) => sum + Math.max(0, b[key] - a[key]), 0);
+    idle += deltaIdle;
+    total += deltaTotal;
+  }
+  const memory = process.memoryUsage();
+  const totalMemory = os.totalmem();
+  const freeMemory = os.freemem();
+  return json(res, 200, {
+    ok: true,
+    sampledAt: new Date().toISOString(),
+    cpu: { percent: total > 0 ? Math.round((1 - idle / total) * 1000) / 10 : null, cores: after.length },
+    memory: {
+      processRssBytes: memory.rss,
+      processHeapUsedBytes: memory.heapUsed,
+      processHeapTotalBytes: memory.heapTotal,
+      systemTotalBytes: totalMemory,
+      systemFreeBytes: freeMemory,
+      systemUsedPercent: totalMemory > 0 ? Math.round((1 - freeMemory / totalMemory) * 1000) / 10 : null
+    },
+    host: { platform: process.platform, architecture: process.arch, uptimeSeconds: os.uptime() },
+    temperature: { available: false, message: "Die CPU-Temperatur wird von der plattformübergreifenden Node.js-Schnittstelle nicht bereitgestellt." }
+  });
 }
 if (req.method === "GET" && url === "/api/ui-settings") {
   if (!requireSession(req, res)) return;
