@@ -1,6 +1,12 @@
 name: Build FrozenRun Windows Installer
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Offiziellen GitHub-Release veröffentlichen (nur main)"
+        required: true
+        type: boolean
+        default: false
   push:
     branches: [main, frozenrun-performance-3.0.5, desktop-app-migration, frozenrun-hardening-3.0.1, frozenrun-desktop-layout-3.0.2, frozenrun-auto-update-3.0.3]
     tags: ["v*"]
@@ -38,7 +44,7 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         run: npm run dist:win
       - name: Build and publish release for automatic updates
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && inputs.publish_release == true)
         run: npm run dist:win:publish
       - name: Generate SHA-256 checksums
         shell: pwsh
