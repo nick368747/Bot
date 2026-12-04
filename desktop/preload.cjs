@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("frozenRunDesktop", Object.freeze({
   getSettings: () => ipcRenderer.invoke("frozenrun:settings:get"),
   saveSettings: value => ipcRenderer.invoke("frozenrun:settings:save", value),
+  restartApp: () => ipcRenderer.invoke("frozenrun:app:restart"),
   getBotConfigStatus: () => ipcRenderer.invoke("frozenrun:bot-config:status"),
   saveBotConfig: value => ipcRenderer.invoke("frozenrun:bot-config:save", value),
   checkForUpdates: () => ipcRenderer.invoke("frozenrun:update:check"),
