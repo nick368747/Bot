@@ -2,6 +2,9 @@
 
 const assert = require("node:assert/strict");
 const { SerialQueue } = require("../lib/serial-queue.cjs");
+const packageJson = require("../package.json");
+assert.ok(packageJson.build.files.includes("lib/**/*"), "installer includes the runtime queue module");
+assert.ok(packageJson.build.files.includes("app-icon.svg"), "installer includes the tray icon");
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
