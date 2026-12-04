@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, Tray, Menu, nativeImage, shell, session, Notification, ipcMain } = require("electron");
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, session, Notification, ipcMain, safeStorage } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -16,6 +16,22 @@ let updateCheckTimer;
 let updateDownloaded = false;
 let desktopSettings = { closeToTray: true, startWithWindows: false, manualUpdateInstall: true };
 const desktopSettingsFile = () => path.join(app.getPath("userData"), "desktop-settings.json");
+const botConfigFile = () => path.join(app.getPath("userData"), "bot-config.enc");
+const BOT_CONFIG_KEYS = ["MC_HOST","MC_PORT","MC_USERNAME","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
+function readBotConfig() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return {};
+    const encrypted = fs.readFileSync(botConfigFile());
+    const parsed = JSON.parse(safeStorage.decryptString(encrypted));
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch { return {}; }
+}
+function applyBotConfig() {
+  const config = readBotConfig();
+  for (const key of BOT_CONFIG_KEYS) {
+    if (typeof config[key] === "string" && config[key].trim()) process.env[key] = config[key].trim();
+  }
+}
 function loadDesktopSettings() {
   try {
     const saved = JSON.parse(fs.readFileSync(desktopSettingsFile(), "utf8"));
@@ -217,6 +233,7 @@ app.whenReady().then(async () => {
     process.env.MC_PROFILES_FOLDER = path.join(app.getPath("userData"), "minecraft");
 
     desktopSettings = loadDesktopSettings();
+    applyBotConfig();
     app.setLoginItemSettings({ openAtLogin: desktopSettings.startWithWindows });
     ipcMain.handle("frozenrun:settings:get", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { ...desktopSettings }; });
     ipcMain.handle("frozenrun:settings:save", (event, value) => {
@@ -232,6 +249,28 @@ app.whenReady().then(async () => {
       app.setLoginItemSettings({ openAtLogin: next.startWithWindows });
       autoUpdater.autoInstallOnAppQuit = !next.manualUpdateInstall;
       return { ok: true, settings: { ...desktopSettings } };
+    });
+    ipcMain.handle("frozenrun:app:restart", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); app.relaunch(); app.exit(0); });
+    ipcMain.handle("frozenrun:bot-config:status", event => {
+      if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
+      if (!safeStorage.isEncryptionAvailable()) return { available: false, configured: false, fields: {} };
+      const config = readBotConfig();
+      const fields = {};
+      for (const key of BOT_CONFIG_KEYS) fields[key] = Boolean(config[key]);
+      return { available: true, configured: Object.values(fields).some(Boolean), fields };
+    });
+    ipcMain.handle("frozenrun:bot-config:save", (event, value) => {
+      if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
+      if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows-Verschlüsselung ist nicht verfügbar; Zugangsdaten wurden nicht gespeichert.");
+      const next = readBotConfig();
+      for (const key of BOT_CONFIG_KEYS) {
+        const raw = value?.[key];
+        if (typeof raw === "string" && raw.trim()) next[key] = raw.trim().slice(0, key === "DISCORD_TOKEN" ? 256 : 200);
+      }
+      if (next.MC_PORT && (!/^[0-9]+$/.test(next.MC_PORT) || Number(next.MC_PORT) < 1 || Number(next.MC_PORT) > 65535)) throw new Error("Minecraft-Port muss zwischen 1 und 65535 liegen.");
+      fs.mkdirSync(path.dirname(botConfigFile()), { recursive: true });
+      fs.writeFileSync(botConfigFile(), safeStorage.encryptString(JSON.stringify(next)), { mode: 0o600 });
+      return { ok: true, restartRequired: true };
     });
     ipcMain.handle("frozenrun:update:check", async event => {
       if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
