@@ -37,7 +37,9 @@
       "desktop/**/*",
       "public/**/*",
       "node_modules/**/*",
-      "package.json"
+      "package.json",
+      "lib/**/*",
+      "app-icon.svg"
     ],
     "directories": {
       "buildResources": "desktop"
