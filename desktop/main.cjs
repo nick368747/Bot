@@ -145,7 +145,7 @@ function startAutoUpdates() {
 
   autoUpdater.autoDownload = true;
   // Updates werden geladen, aber nur nach ausdrücklichem Klick installiert.
-  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.autoInstallOnAppQuit = !desktopSettings.manualUpdateInstall;
   autoUpdater.allowPrerelease = false;
   autoUpdater.logger = console;
 
@@ -221,6 +221,7 @@ app.whenReady().then(async () => {
       fs.writeFileSync(desktopSettingsFile(), JSON.stringify(next, null, 2), { mode: 0o600 });
       desktopSettings = next;
       app.setLoginItemSettings({ openAtLogin: next.startWithWindows });
+      autoUpdater.autoInstallOnAppQuit = !next.manualUpdateInstall;
       return { ok: true, settings: { ...desktopSettings } };
     });
     ipcMain.handle("frozenrun:update:check", async () => {
