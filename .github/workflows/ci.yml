@@ -2,7 +2,7 @@ name: FrozenRun CI
 
 on:
   push:
-    branches: [main, frozenrun-performance-3.0.5]
+    branches: [main, frozenrun-performance-3.0.5, frozenrun-developer-center-3.1.0]
   pull_request:
     branches: [main]
 
