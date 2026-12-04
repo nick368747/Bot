@@ -22,6 +22,12 @@ function loadDesktopSettings() {
     return { closeToTray: typeof saved.closeToTray === "boolean" ? saved.closeToTray : true, startWithWindows: saved.startWithWindows === true, manualUpdateInstall: saved.manualUpdateInstall !== false };
   } catch { return { closeToTray: true, startWithWindows: false, manualUpdateInstall: true }; }
 }
+function isTrustedIpc(event) {
+  try {
+    return event.sender === mainWindow?.webContents &&
+      new URL(event.senderFrame?.url || "").origin === localOrigin();
+  } catch { return false; }
+}
 function sendUpdateStatus(status, detail = {}) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("frozenrun:update-status", { status, ...detail });
 }
@@ -159,7 +165,9 @@ function startAutoUpdates() {
     if (Notification.isSupported()) {
       new Notification({
         title: "FrozenRun-Update bereit",
-        body: `Version ${info.version} wird beim vollständigen Beenden installiert.`
+        body: desktopSettings.manualUpdateInstall
+          ? `Version ${info.version} ist bereit. Öffne Einstellungen und klicke auf „Jetzt installieren“.`
+          : `Version ${info.version} wird beim vollständigen Beenden installiert.`
       }).show();
     }
   });
@@ -210,8 +218,9 @@ app.whenReady().then(async () => {
 
     desktopSettings = loadDesktopSettings();
     app.setLoginItemSettings({ openAtLogin: desktopSettings.startWithWindows });
-    ipcMain.handle("frozenrun:settings:get", () => ({ ...desktopSettings }));
-    ipcMain.handle("frozenrun:settings:save", (_event, value) => {
+    ipcMain.handle("frozenrun:settings:get", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { ...desktopSettings }; });
+    ipcMain.handle("frozenrun:settings:save", (event, value) => {
+      if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
       const next = {
         closeToTray: value?.closeToTray === true,
         startWithWindows: value?.startWithWindows === true,
@@ -224,12 +233,14 @@ app.whenReady().then(async () => {
       autoUpdater.autoInstallOnAppQuit = !next.manualUpdateInstall;
       return { ok: true, settings: { ...desktopSettings } };
     });
-    ipcMain.handle("frozenrun:update:check", async () => {
+    ipcMain.handle("frozenrun:update:check", async event => {
+      if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
       if (!app.isPackaged || process.platform !== "win32") throw new Error("Updates sind nur in der installierten Windows-Version verfügbar.");
       const result = await autoUpdater.checkForUpdates();
       return { ok: true, version: result?.updateInfo?.version || null };
     });
-    ipcMain.handle("frozenrun:update:install", () => {
+    ipcMain.handle("frozenrun:update:install", event => {
+      if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
       if (!updateDownloaded) throw new Error("Es ist noch kein heruntergeladenes Update bereit.");
       autoUpdater.quitAndInstall();
       return { ok: true };
