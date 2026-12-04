@@ -1912,7 +1912,7 @@ html,body{position:fixed!important;inset:0!important;width:100%!important;height
  const main=document.createElement('section'); main.className='fr-main';
  const nav=document.createElement('nav'); nav.className='fr-nav'; nav.setAttribute('aria-label','App-Navigation');
  const pages=document.createElement('div'); pages.className='fr-pages';
- const defs=[['overview','Übersicht','Dein FrozenRun auf einen Blick.'],['control','Steuerung','Bot starten, stoppen und Aktionen ausführen.'],['chat','Minecraft-Chat','Nachrichten live lesen und senden.'],['tools','Werkzeuge','Geld senden, Befehle und Ereignisse.'],['settings','Einstellungen','Darstellung und Verhalten der Desktop-Oberfläche.']];
+ const defs=[['overview','Übersicht','Dein FrozenRun auf einen Blick.'],['control','Steuerung','Bot starten, stoppen und Aktionen ausführen.'],['chat','Minecraft-Chat','Nachrichten live lesen und senden.'],['tools','Werkzeuge','Geld senden, Befehle und Ereignisse.'],['settings','Einstellungen','Darstellung und Verhalten der Desktop-Oberfläche.'],['developer','Entwicklermodus','Technische Übersicht und Zugangsdaten verwalten.']];
  const pageMap={};
  defs.forEach(([id,label,desc],i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',()=>activate(id));nav.appendChild(btn);const page=document.createElement('section');page.className='fr-page'+(i===0?' active':'');page.dataset.page=id;page.innerHTML='<h1>'+label+'</h1><p class="fr-description">'+desc+'</p>';pages.appendChild(page);pageMap[id]={btn,page};});
  function move(node,id){if(node)pageMap[id].page.appendChild(node);}
@@ -1978,6 +1978,14 @@ if (req.method === "GET" && (url === "/chat" || url === "/chat/")) {
   } catch (err) {
     return json(res, 404, { ok: false, error: "FrozenRun Chat-Konsole fehlt." });
   }
+}
+if (req.method === "GET" && (url === "/developer" || url === "/developer/")) {
+  if (!getSession(req)) { res.writeHead(302, { Location: "/login?next=%2Fdeveloper" }); return res.end(); }
+  try {
+    const page = fs.readFileSync(path.join(__dirname, "desktop", "ui", "developer.html"));
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" });
+    return res.end(page);
+  } catch (err) { return json(res, 404, { ok: false, error: "Entwicklermodus fehlt." }); }
 }
 if (req.method === "GET" && (url === "/world" || url === "/world/")) {
   if (!world3DEnabled) { res.writeHead(302, { Location: "/" }); return res.end(); }
