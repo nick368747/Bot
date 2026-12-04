@@ -33,7 +33,7 @@ async function run() {
     assert.equal(unauth.status, 401, "dashboard API rejects unauthenticated access");
     for (const route of ["/api/minecraft/start", "/api/minecraft/stop", "/api/minecraft/reconnect",
       "/api/minecraft/home", "/api/minecraft/run", "/api/minecraft/stoprun", "/api/minecraft/auth",
-      "/api/minecraft/chat", "/api/minecraft/pay", "/api/minecraft/command", "/api/discord/test", "/api/world3d", "/api/ui-settings"]) {
+      "/api/minecraft/chat", "/api/minecraft/pay", "/api/minecraft/command", "/api/discord/test", "/api/world3d", "/api/ui-settings", "/api/system/metrics"]) {
       const protectedResponse = await request(route, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       assert.equal(protectedResponse.status, 401, route + " rejects unauthenticated requests");
     }
@@ -46,6 +46,13 @@ async function run() {
     const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
     assert.match(cookie, /^frozenrun_session=/, "login creates session cookie");
     const authHeaders = { cookie };
+    const metricsResponse = await request("/api/system/metrics", { headers: authHeaders });
+    assert.equal(metricsResponse.status, 200, "authenticated system metrics endpoint works");
+    const metrics = await metricsResponse.json();
+    assert.equal(typeof metrics.cpu.cores, "number", "metrics include CPU core count");
+    assert.equal(typeof metrics.memory.systemTotalBytes, "number", "metrics include host memory");
+    assert.equal(typeof metrics.memory.processRssBytes, "number", "metrics include FrozenRun process memory");
+    assert.equal(metrics.temperature.available, false, "unsupported CPU temperature is reported honestly");
     const uiSettingsResponse = await request("/api/ui-settings", { headers: authHeaders });
     assert.equal(uiSettingsResponse.status, 200, "authenticated UI settings endpoint works");
     const defaultUiSettings = await uiSettingsResponse.json();
@@ -85,7 +92,7 @@ async function run() {
     assert.ok(html.includes("world3dToggle"), "desktop dashboard contains 3D on/off control");
     assert.ok(!html.includes("Letzte Discord-/Systemmeldungen"), "duplicate Discord feed is removed");
     assert.ok(!html.includes('id="discordFeed"'), "obsolete duplicate feed element is removed");
-    console.log("FrozenRun smoke tests passed: startup, login/session, protected API, status, 3D toggle on/off, Discord status, dashboard HTML.");
+    console.log("FrozenRun smoke tests passed: startup, login/session, protected API, system metrics, UI settings, status, 3D toggle on/off, Discord status, dashboard HTML.");
   } finally {
     child.kill("SIGTERM");
     await sleep(300);
