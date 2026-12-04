@@ -250,6 +250,7 @@ app.whenReady().then(async () => {
       autoUpdater.autoInstallOnAppQuit = !next.manualUpdateInstall;
       return { ok: true, settings: { ...desktopSettings } };
     });
+    ipcMain.handle("frozenrun:app:restart", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); app.relaunch(); app.exit(0); });
     ipcMain.handle("frozenrun:bot-config:status", event => {
       if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
       if (!safeStorage.isEncryptionAvailable()) return { available: false, configured: false, fields: {} };
