@@ -1,8 +1,9 @@
 "use strict";
 
-const { app, BrowserWindow, Tray, Menu, nativeImage, shell, session, Notification } = require("electron");
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, session, Notification, ipcMain } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const crypto = require("node:crypto");
+const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
@@ -12,6 +13,18 @@ let tray;
 let quitting = false;
 let port;
 let updateCheckTimer;
+let updateDownloaded = false;
+let desktopSettings = { closeToTray: true, startWithWindows: false, manualUpdateInstall: true };
+const desktopSettingsFile = () => path.join(app.getPath("userData"), "desktop-settings.json");
+function loadDesktopSettings() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(desktopSettingsFile(), "utf8"));
+    return { closeToTray: typeof saved.closeToTray === "boolean" ? saved.closeToTray : true, startWithWindows: saved.startWithWindows === true, manualUpdateInstall: saved.manualUpdateInstall !== false };
+  } catch { return { closeToTray: true, startWithWindows: false, manualUpdateInstall: true }; }
+}
+function sendUpdateStatus(status, detail = {}) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("frozenrun:update-status", { status, ...detail });
+}
 const password = crypto.randomBytes(32).toString("base64url");
 const localOrigin = () => `http://127.0.0.1:${port}`;
 
@@ -66,6 +79,7 @@ function createWindow() {
     backgroundColor: "#080d18",
     title: "FrozenRun",
     webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -95,10 +109,14 @@ function createWindow() {
 
   mainWindow.once("ready-to-show", () => mainWindow.show());
   mainWindow.on("close", event => {
-    if (!quitting) {
+    if (quitting) return;
+    if (desktopSettings.closeToTray) {
       event.preventDefault();
       mainWindow.hide();
+      return;
     }
+    quitting = true;
+    app.quit();
   });
 
   requestLogin().then(async cookie => {
@@ -126,11 +144,18 @@ function startAutoUpdates() {
   if (!app.isPackaged || process.platform !== "win32") return;
 
   autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  // Updates werden geladen, aber nur nach ausdrücklichem Klick installiert.
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
   autoUpdater.logger = console;
 
+  autoUpdater.on("checking-for-update", () => sendUpdateStatus("checking"));
+  autoUpdater.on("update-available", info => sendUpdateStatus("available", { version: info.version }));
+  autoUpdater.on("update-not-available", info => sendUpdateStatus("current", { version: info.version }));
+  autoUpdater.on("download-progress", progress => sendUpdateStatus("downloading", { percent: Math.round(progress.percent || 0) }));
   autoUpdater.on("update-downloaded", info => {
+    updateDownloaded = true;
+    sendUpdateStatus("downloaded", { version: info.version });
     if (Notification.isSupported()) {
       new Notification({
         title: "FrozenRun-Update bereit",
@@ -140,6 +165,7 @@ function startAutoUpdates() {
   });
 
   autoUpdater.on("error", error => {
+    sendUpdateStatus("error", { message: error.message });
     console.error("FrozenRun-Aktualisierung:", error.message);
   });
 
@@ -182,8 +208,31 @@ app.whenReady().then(async () => {
     process.env.DATA_DIR = path.join(app.getPath("userData"), "data");
     process.env.MC_PROFILES_FOLDER = path.join(app.getPath("userData"), "minecraft");
 
-    // Autostart ist standardmäßig aus und wird nur bei ausdrücklicher Opt-in-Umgebung aktiviert.
-    app.setLoginItemSettings({ openAtLogin: process.env.FROZENRUN_START_WITH_WINDOWS === "1" });
+    desktopSettings = loadDesktopSettings();
+    app.setLoginItemSettings({ openAtLogin: desktopSettings.startWithWindows });
+    ipcMain.handle("frozenrun:settings:get", () => ({ ...desktopSettings }));
+    ipcMain.handle("frozenrun:settings:save", (_event, value) => {
+      const next = {
+        closeToTray: value?.closeToTray === true,
+        startWithWindows: value?.startWithWindows === true,
+        manualUpdateInstall: value?.manualUpdateInstall !== false
+      };
+      fs.mkdirSync(path.dirname(desktopSettingsFile()), { recursive: true });
+      fs.writeFileSync(desktopSettingsFile(), JSON.stringify(next, null, 2), { mode: 0o600 });
+      desktopSettings = next;
+      app.setLoginItemSettings({ openAtLogin: next.startWithWindows });
+      return { ok: true, settings: { ...desktopSettings } };
+    });
+    ipcMain.handle("frozenrun:update:check", async () => {
+      if (!app.isPackaged || process.platform !== "win32") throw new Error("Updates sind nur in der installierten Windows-Version verfügbar.");
+      const result = await autoUpdater.checkForUpdates();
+      return { ok: true, version: result?.updateInfo?.version || null };
+    });
+    ipcMain.handle("frozenrun:update:install", () => {
+      if (!updateDownloaded) throw new Error("Es ist noch kein heruntergeladenes Update bereit.");
+      autoUpdater.quitAndInstall();
+      return { ok: true };
+    });
     app.setAppUserModelId("de.frozenrun.desktop");
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
 
