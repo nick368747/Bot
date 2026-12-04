@@ -261,7 +261,7 @@ app.whenReady().then(async () => {
     ipcMain.handle("frozenrun:bot-config:save", (event, value) => {
       if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
       if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows-Verschlüsselung ist nicht verfügbar; Zugangsdaten wurden nicht gespeichert.");
-      const next = {};
+      const next = readBotConfig();
       for (const key of BOT_CONFIG_KEYS) {
         const raw = value?.[key];
         if (typeof raw === "string" && raw.trim()) next[key] = raw.trim().slice(0, key === "DISCORD_TOKEN" ? 256 : 200);
