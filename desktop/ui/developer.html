@@ -47,5 +47,5 @@ const bridge=window.frozenRunDesktop;
 if(!bridge){$("storageStatus").textContent="Nur in der installierten Windows-App verfügbar";$("save").disabled=true;$("restart").disabled=true;toast("Öffne den Entwicklermodus in der installierten FrozenRun-App.",true)}
 else{bridge.getBotConfigStatus().then(d=>{$("storageStatus").textContent=d.available?(d.configured?"Verschlüsselte Zugangsdaten vorhanden":"Sichere Speicherung verfügbar"):"Windows-Verschlüsselung nicht verfügbar";}).catch(e=>toast(e.message,true))}
 $("save").addEventListener("click",async()=>{if(!bridge)return;const data={};for(const key of keys)data[key]=$(key).value.trim();$("save").disabled=true;try{const result=await bridge.saveBotConfig(data);for(const key of keys)$(key).value="";toast("Zugangsdaten verschlüsselt gespeichert. Bitte FrozenRun neu starten.");$("storageStatus").textContent="Verschlüsselte Konfiguration gespeichert";}catch(e){toast(e.message,true)}finally{$("save").disabled=false}});
-$("restart").addEventListener("click",()=>{if(confirm("FrozenRun jetzt neu starten?"))location.href="/api/desktop/restart"});
+$("restart").addEventListener("click",()=>{if(bridge&&confirm("FrozenRun jetzt neu starten?"))bridge.restartApp().catch(e=>toast(e.message,true))});
 </script></body></html>
