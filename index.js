@@ -787,7 +787,12 @@ host: MC_HOST,
 port: MC_PORT,
 username: MC_USERNAME,
 profilesFolder: MC_PROFILES_FOLDER,
-authflow
+authflow,
+// Render/Linux has no native C++ RakNet binary. Use the JS backend.
+raknetBackend: "jsp-raknet",
+// bedrock-protocol 3.61.0 currently probes with raknet-native even if
+// raknetBackend is set; skip that probe so the configured JS backend is used.
+skipPing: true
 });
 mcBot = client;
 connecting = false;
