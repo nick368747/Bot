@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, frozenrun-performance-3.0.5, desktop-app-migration, frozenrun-hardening-3.0.1, frozenrun-desktop-layout-3.0.2, frozenrun-auto-update-3.0.3]
+    branches: [main, frozenrun-performance-3.0.5, desktop-app-migration, frozenrun-hardening-3.0.1, frozenrun-desktop-layout-3.0.2, frozenrun-auto-update-3.0.3, frozenrun-windows-pc-build]
     tags: ["v*"]
     paths: ["desktop/**", "package.json", "index.js", "tests/**", ".github/workflows/windows-installer.yml", ".github/workflows/ci.yml"]
   pull_request:
