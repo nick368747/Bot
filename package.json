@@ -13,7 +13,9 @@
     "smoke": "node tests/smoke.cjs",
     "desktop": "electron .",
     "dist:win": "electron-builder --win nsis --publish never",
-    "dist:win:publish": "electron-builder --win nsis --publish always"
+    "dist:win:publish": "electron-builder --win nsis --publish always",
+    "pc": "electron .",
+    "pc:build:win": "electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "bedrock-protocol": "3.61.0",
@@ -68,6 +70,10 @@
         "repo": "Bot",
         "releaseType": "release"
       }
+    ],
+    "npmRebuild": true,
+    "asarUnpack": [
+      "**/*.node"
     ]
   },
   "overrides": {
