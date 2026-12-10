@@ -41,7 +41,7 @@ cpuMetricsTimer.unref();
 const APP_VERSION = String(process.env.APP_VERSION || require("./package.json").version).trim().slice(0, 32);
 const PUBLIC_URL = String(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "https://bot-drgg.onrender.com").trim().replace(/\/+$/, "");
 const PORT = Number(process.env.PORT || 10000);
-const HOST = String(process.env.HOST || "127.0.0.1").trim() || "127.0.0.1";
+const HOST = String(process.env.HOST || (process.env.RENDER_EXTERNAL_URL ? "0.0.0.0" : "127.0.0.1")).trim() || (process.env.RENDER_EXTERNAL_URL ? "0.0.0.0" : "127.0.0.1");
 const WEB_PASSWORD = process.env.WEB_PASSWORD || "";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MC_PROFILES_FOLDER =
