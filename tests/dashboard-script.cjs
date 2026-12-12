@@ -15,7 +15,7 @@ for (const [file, required] of [
 ]) {
   const html = read(file);
   for (const token of required) if (!html.includes(token)) throw new Error(file + " is missing " + token);
-  const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
   for (const [i, match] of scripts.entries()) {
     if (!match[1].trim()) continue;
     try { new Function(match[1]); }
@@ -23,7 +23,7 @@ for (const [file, required] of [
   }
 }
 const desktopMain = read("desktop/main.cjs");
-const allowlist = desktopMain.match(/const BOT_CONFIG_KEYS = \\[([\\s\\S]*?)\\];/);
+const allowlist = desktopMain.match(/const BOT_CONFIG_KEYS = \[([\s\S]*?)\];/);
 if (!allowlist) throw new Error("Encrypted desktop config allowlist missing");
 for (const key of ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_GUILD_ID", "MC_HOST", "MC_PORT", "MC_USERNAME"]) {
   if (!allowlist[1].includes('"' + key + '"')) throw new Error("Encrypted config key missing: " + key);
