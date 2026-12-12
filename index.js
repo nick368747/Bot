@@ -550,6 +550,8 @@ function publicStatus() {
 return {
 ok: true,
 online: mcOnline,
+discordConnected: Boolean(discordReady && discordClient?.user),
+discordBot: discordClient?.user?.tag || null,
 starting: connecting,
 stopped: manuellGestoppt,
 username: MC_USERNAME,
@@ -1311,7 +1313,8 @@ body{position:fixed!important;inset:0!important;padding:0!important}
 <div class="top"><div><div class="title"><img class="brand-logo-image dashboard-brand-logo" src="/brand-logo.svg" alt="Block Bande"><span class="dashboard-title-suffix"> · Dashboard</span></div><div class="sub">Botportal · Minecraft-Steuerung</div></div><form id="logoutForm" method="POST" action="/api/logout"><button class="btn" id="logout" type="submit" aria-label="Sicher abmelden">Abmelden</button></form></div>
 <nav class="dashboard-tabs" aria-label="Dashboard-Bereiche"><a href="#statusGrid">Übersicht</a><a href="#control">Steuerung</a><a href="#chatPanel">Minecraft-Chat</a><a href="#moneyPanel">Geld senden</a><a href="#commandPanel">Befehl</a><a href="#eventsPanel">Ereignisse</a></nav>
 <div class="grid" id="statusGrid">
-<div class="card"><div class="label">Status</div><div id="statusValue" class="value offline">Offline</div></div>
+<div class="card"><div class="label">Minecraft</div><div id="statusValue" class="value offline">Offline</div></div>
+<div class="card"><div class="label">Discord</div><div id="discordStatus" class="value offline">Nicht verbunden</div></div>
 <div class="card"><div class="label">Uptime</div><div id="uptime" class="value">00:00:00</div></div>
 <div class="card"><div class="label">Kontostand</div><div id="money" class="value">0 $</div></div>
 <div class="card"><div class="label">Koordinaten</div><div id="coords" class="value">0, 0, 0</div></div>
@@ -1352,7 +1355,7 @@ document.addEventListener('click',event=>{
 function toast(text){const t=$('toast');t.textContent=text;t.style.display='block';clearTimeout(window.__toast);window.
 __toast=setTimeout(()=>t.style.display='none',2800)}
 function fmtTime(s){return new Date(s).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
-function render(d){const statusValue=$('statusValue');if(statusValue){statusValue.textContent=d.starting?'Verbinde...':(d.online?'Online':'Offline');statusValue.className='value '+(d.online?'online':'offline');}document.querySelectorAll('[data-action="start"]').forEach(b=>{b.classList.toggle('state-selected',!!d.online);b.setAttribute('aria-pressed',String(!!d.online));});document.querySelectorAll('[data-action="stop"]').forEach(b=>{b.classList.toggle('state-selected',!d.online&&!d.starting);b.setAttribute('aria-pressed',String(!d.online&&!d.starting));});$('uptime').textContent=d.uptime;$('money').textContent=d.moneyFormatted;$(
+function render(d){const statusValue=$('statusValue');if(statusValue){statusValue.textContent=d.starting?'Verbinde...':(d.online?'Online':'Offline');statusValue.className='value '+(d.online?'online':'offline');}const discordStatus=$('discordStatus');if(discordStatus){discordStatus.textContent=d.discordConnected?'Verbunden':'Nicht verbunden';discordStatus.className='value '+(d.discordConnected?'online':'offline');discordStatus.title=d.discordBot||'';}document.querySelectorAll('[data-action="start"]').forEach(b=>{b.classList.toggle('state-selected',!!d.online);b.setAttribute('aria-pressed',String(!!d.online));});document.querySelectorAll('[data-action="stop"]').forEach(b=>{b.classList.toggle('state-selected',!d.online&&!d.starting);b.setAttribute('aria-pressed',String(!d.online&&!d.starting));});$('uptime').textContent=d.uptime;$('money').textContent=d.moneyFormatted;$(
 'coords').textContent=d.coordinatesFormatted;
 if(d.auth&&d.auth.status==='ready'){$('auth').classList.remove('hidden');$('auth').querySelector('b').textContent='Microsoft-Anmeldung erfolgreich';$('auth').querySelector('p').textContent='Dein Microsoft-/Xbox-Konto ist verbunden. Klicke jetzt auf „Ein“, um den Minecraft-Bot zu starten.';$('authLink').classList.add('hidden');$('authCode').textContent='✓ Erfolgreich angemeldet';}else if(d.auth&&d.auth.userCode){$('auth').classList.remove('hidden');$('auth').querySelector('b').textContent='Microsoft-Anmeldung erforderlich';$('auth').querySelector('p').textContent='Öffne die angezeigte Microsoft-Seite und gib den Code ein.';$('authLink').classList.remove('hidden');$('authCode').textContent=d.auth.userCode;if(d.auth.verificationUri)$('authLink').href=d.auth.verificationUri;}else if(d.auth&&d.auth.status==='error'){$('auth').classList.remove('hidden');$('auth').querySelector('b').textContent='Microsoft-Anmeldung fehlgeschlagen';$('auth').querySelector('p').textContent=d.auth.error||'Bitte erneut anmelden.';$('authLink').classList.remove('hidden');$('authCode').textContent='';}else{$('auth').classList.add('hidden');}
 const chatSignature=d.chat.length?d.chat.map(x=>String(x.time)+'|'+String(x.source)+'|'+String(x.message)).join('\n'):'';if(chatSignature!==lastChatSignature){const chatNode=$('chat');const nearBottom=chatNode.scrollHeight-chatNode.scrollTop-chatNode.clientHeight<70;const oldScrollTop=chatNode.scrollTop;chatNode.innerHTML=d.chat.map(x=>'<div class="line"><span class="time">'+fmtTime(x.time)+'</span> <span class="name">'+formatMinecraftText(x.source)+'</span><span class="chat-separator">:</span> <span class="chat-message">'+formatMinecraftText(x.message)+'</span></div>').join('');if(nearBottom)chatNode.scrollTop=chatNode.scrollHeight;else chatNode.scrollTop=oldScrollTop;lastChatSignature=chatSignature;}
