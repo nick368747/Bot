@@ -14,6 +14,15 @@ const desktopScript = scripts[scripts.length - 1][1];
 try { new Function(desktopScript); }
 catch (error) { console.error("FrozenRun desktop navigation script: " + error.message); process.exitCode = 1; }
 if (!html.includes("fr-settings") || !html.includes("desktopReady")) throw new Error("Desktop navigation/settings script missing from dashboard");
+
+for (const feature of ["fr-config-form", "DISCORD_TOKEN", "DISCORD_CLIENT_ID", "MC_HOST", "DISCORD_GUILD_ID", "fr-terminal-output", "Befehlszeile", "lastChatSignature", "lastEventSignature"]) {
+  if (!html.includes(feature)) throw new Error("FrozenRun desktop feature missing: " + feature);
+}
+const mainSource = source.slice(0, start);
+if (!mainSource.includes('"DISCORD_TOKEN"') || !mainSource.includes('"DISCORD_CLIENT_ID"') || !mainSource.includes('"MC_HOST"')) {
+  throw new Error("Desktop encrypted config allowlist is missing required bot credentials.");
+}
+
 console.log("Dashboard and desktop UI scripts valid (" + scripts.length + ").");
 
 const desktopHtml = fs.readFileSync(path.join(__dirname, "..", "desktop", "ui", "index.html"), "utf8");
