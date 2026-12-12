@@ -10,9 +10,12 @@ if (end < 0) throw new Error("DASHBOARD_HTML template end missing");
 const html = source.slice(bodyStart, end);
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 if (!scripts.length) throw new Error("No inline dashboard scripts found");
-const desktopScript = scripts[scripts.length - 1][1];
-try { new Function(desktopScript); }
-catch (error) { console.error("FrozenRun desktop navigation script: " + error.message); process.exitCode = 1; }
+for (const [i, match] of scripts.entries()) {
+  const scriptBody = match[1].trim();
+  if (!scriptBody) continue;
+  try { new Function(scriptBody); }
+  catch (error) { throw new Error("Dashboard inline script " + (i + 1) + ": " + error.message); }
+}
 if (!html.includes("fr-settings") || !html.includes("desktopReady")) throw new Error("Desktop navigation/settings script missing from dashboard");
 
 for (const feature of ["fr-config-form", "DISCORD_TOKEN", "DISCORD_CLIENT_ID", "MC_HOST", "DISCORD_GUILD_ID", "fr-terminal-output", "Befehlszeile", "lastChatSignature", "lastEventSignature"]) {
