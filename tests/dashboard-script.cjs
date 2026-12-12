@@ -18,9 +18,15 @@ if (!html.includes("fr-settings") || !html.includes("desktopReady")) throw new E
 for (const feature of ["fr-config-form", "DISCORD_TOKEN", "DISCORD_CLIENT_ID", "MC_HOST", "DISCORD_GUILD_ID", "fr-terminal-output", "Befehlszeile", "lastChatSignature", "lastEventSignature"]) {
   if (!html.includes(feature)) throw new Error("FrozenRun desktop feature missing: " + feature);
 }
-const mainSource = source.slice(0, start);
-if (!mainSource.includes('"DISCORD_TOKEN"') || !mainSource.includes('"DISCORD_CLIENT_ID"') || !mainSource.includes('"MC_HOST"')) {
-  throw new Error("Desktop encrypted config allowlist is missing required bot credentials.");
+const desktopMain = fs.readFileSync(path.join(__dirname, "..", "desktop", "main.cjs"), "utf8");
+const configAllowlist = desktopMain.match(/const BOT_CONFIG_KEYS = \[([\s\S]*?)\];/);
+if (!configAllowlist) throw new Error("Desktop encrypted config allowlist is missing.");
+for (const key of ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_GUILD_ID", "MC_HOST", "MC_PORT", "MC_USERNAME"]) {
+  if (!configAllowlist[1].includes('"' + key + '"')) throw new Error("Encrypted config key missing: " + key);
+}
+const preload = fs.readFileSync(path.join(__dirname, "..", "desktop", "preload.cjs"), "utf8");
+for (const api of ["getBotConfigStatus", "saveBotConfig", "restartApp"]) {
+  if (!preload.includes(api)) throw new Error("Secure desktop bridge method missing: " + api);
 }
 
 console.log("Dashboard and desktop UI scripts valid (" + scripts.length + ").");
