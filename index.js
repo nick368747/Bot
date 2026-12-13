@@ -2364,8 +2364,8 @@ async function sendDiscordChat(message) {
 }
 function buildDiscordCommands() {
   return [
-    new SlashCommandBuilder().setName("dashboard").setDescription("Zeigt das öffentliche, dauerhaft aktualisierte FrozenRun-Control-Center"),
-    new SlashCommandBuilder().setName("uptime").setDescription("Zeigt die Minecraft-Laufzeit live und dauerhaft in Discord"),
+    new SlashCommandBuilder().setName("dashboard").setDescription("Erstellt oder aktualisiert das FrozenRun-Control-Center in Discord"),
+    new SlashCommandBuilder().setName("uptime").setDescription("Erstellt oder aktualisiert die Live-Uptime-Anzeige in Discord"),
     new SlashCommandBuilder().setName("bot-status").setDescription("Zeigt Minecraft-Status und Koordinaten"),
     new SlashCommandBuilder().setName("bot-start").setDescription("Startet den Minecraft-Bot"),
     new SlashCommandBuilder().setName("bot-stop").setDescription("Stoppt den Minecraft-Bot"),
@@ -2505,6 +2505,10 @@ async function handleDiscordInteraction(interaction) {
   if (!interaction.isChatInputCommand()) return;
   const command = interaction.commandName;
   if (command === "dashboard" || command === "uptime") {
+    if (!discordCanControl(interaction)) {
+      await interaction.reply({ content: "Du darfst das FrozenRun-Control-Center nicht verwalten.", ephemeral: true });
+      return;
+    }
     if (!DISCORD_DASHBOARD_CHANNEL_ID) {
       await interaction.reply({ content: "Bitte trage die Dashboard-Kanal-ID im FrozenRun-Entwicklermodus ein.", ephemeral: true });
       return;
@@ -2512,7 +2516,7 @@ async function handleDiscordInteraction(interaction) {
     await updatePersistentDiscordMessages(true);
     const target = command === "uptime" ? discordUptimeMessage : discordDashboardMessage;
     await interaction.reply({
-      content: target ? `Die öffentliche ${command === "uptime" ? "Uptime-Anzeige" : "Control-Center-Nachricht"} wurde aktualisiert: ${target.url}` : "Die öffentliche Nachricht konnte nicht erstellt werden. Prüfe die Bot-Rechte im Dashboard-Kanal.",
+      content: target ? `Die Discord-${command === "uptime" ? "Uptime-Anzeige" : "Control-Center-Nachricht"} wurde aktualisiert: ${target.url}` : "Die Discord-Nachricht konnte nicht erstellt werden. Prüfe die Bot-Rechte im Dashboard-Kanal.",
       ephemeral: true,
       allowedMentions: { parse: [] }
     });
