@@ -39,9 +39,8 @@ cpuMetricsTimer.unref();
 // FrozenRun – lokale Desktop-Steuerung mit optionaler Discord-Anbindung
 // ============================================================
 const APP_VERSION = String(process.env.APP_VERSION || require("./package.json").version).trim().slice(0, 32);
-const PUBLIC_URL = String(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "https://bot-drgg.onrender.com").trim().replace(/\/+$/, "");
 const PORT = Number(process.env.PORT || 10000);
-const HOST = String(process.env.HOST || "127.0.0.1").trim() || "127.0.0.1";
+const HOST = "127.0.0.1"; // FrozenRun ist ausschließlich lokal erreichbar.
 const WEB_PASSWORD = process.env.WEB_PASSWORD || "";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MC_PROFILES_FOLDER =
@@ -58,7 +57,7 @@ const MC_AUTH_TITLE = Titles.MinecraftNintendoSwitch;
 const MC_AUTH_DEVICE = process.env.MC_AUTH_DEVICE || "Nintendo";
 if (!WEB_PASSWORD) {
 console.error("FEHLER: WEB_PASSWORD ist nicht gesetzt.");
-console.error("Setze in Render eine geheime Variable WEB_PASSWORD.");
+console.error("FrozenRun muss über die lokale Desktop-App gestartet werden.");
 process.exit(1);
 }
 // ============================================================
@@ -493,14 +492,8 @@ return null;
 }
 return session;
 }
-function clientIp(req) {
-  // Bei Render steht die vom Proxy ergänzte Client-IP am Ende der Forwarded-For-Kette.
-  // Den ersten Eintrag nicht verwenden: Er kann vom anfragenden Client vorgegeben sein.
-  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",").map(v => v.trim()).filter(Boolean);
-  return forwarded.length ? forwarded[forwarded.length - 1] : String(req.socket.remoteAddress || "unknown");
-}
 function loginRateLimited(req) {
-const ip = clientIp(req);
+const ip = String(req.socket.remoteAddress || "local");
 const current = loginAttempts.get(ip) || { count: 0, since: Date.now() };
 if (Date.now() - current.since > 60_000) {
 current.count = 0;
@@ -2131,41 +2124,7 @@ return json(res, 200, {
   events: eventLog.slice(-12).reverse().map(e => ({ time: e.time, message: e.message, type: e.type }))
 });
 }
-if (req.method === "GET" && url === "/api/guest/status") {
-  const status = publicStatus();
-  // Gastansicht zeigt Betriebsdaten, aber niemals Microsoft-Gerätecodes oder private Anmeldedaten.
-  status.auth = { status: mcOnline ? "ready" : "idle", method: "Microsoft / Xbox" };
-  return json(res, 200, status);
-}
-if (req.method === "GET" && url === "/api/guest/discord/status") {
-  const definitions = [
-    ["chat", "Minecraft-Chat", DISCORD_CHAT_CHANNEL_ID],
-    ["dashboard", "Steuerung", DISCORD_DASHBOARD_CHANNEL_ID],
-    ["logs", "Meldungen", DISCORD_LOG_CHANNEL_ID]
-  ];
-  const channels = await Promise.all(definitions.map(async ([key, label, id]) => {
-    if (!id) return { key, label, configured: false, reachable: false, error: "Kanal-ID fehlt" };
-    if (!discordReady || !discordClient) return { key, label, configured: true, reachable: false, error: "Discord nicht verbunden" };
-    try {
-      const channel = await discordClient.channels.fetch(id);
-      if (!channel || !channel.isTextBased() || typeof channel.send !== "function") return { key, label, configured: true, reachable: false, error: "Kanal nicht gefunden oder kein Textkanal" };
-      const permissions = channel.permissionsFor?.(discordClient.user);
-      const canView = permissions ? permissions.has(PermissionFlagsBits.ViewChannel) : null;
-      const canSend = permissions ? permissions.has(PermissionFlagsBits.SendMessages) : null;
-      const permissionError = canView === false ? "Bot darf den Kanal nicht ansehen" : canSend === false ? "Bot darf keine Nachrichten senden" : "";
-      return { key, label, configured: true, reachable: !permissionError, name: channel.name || label, error: permissionError };
-    } catch (err) {
-      return { key, label, configured: true, reachable: false, error: err?.message || "Kanal konnte nicht geladen werden" };
-    }
-  }));
-  return json(res, 200, {
-    ok: true,
-    connected: Boolean(discordReady && discordClient?.user),
-    bot: discordClient?.user?.tag || null,
-    channels,
-    events: eventLog.slice(-12).reverse().map(e => ({ time: e.time, message: e.message, type: e.type }))
-  });
-}
+// Öffentliche Gast-Statusendpunkte wurden entfernt: Betriebsdaten bleiben lokal und angemeldet.
 if (req.method === "GET" && url === "/api/status") {
 if (!requireSession(req, res)) return;
 return json(res, 200, publicStatus());
@@ -2278,7 +2237,7 @@ const channelId = channelIds[key];
 if (!channelId) return json(res, 400, { ok: false, error: "Unbekannter oder nicht konfigurierter Discord-Kanal." });
 if (!discordReady || !discordClient) return json(res, 503, { ok: false, error: "Discord ist derzeit nicht verbunden." });
 const channel = await discordGetChannel(channelId);
-if (!channel) return json(res, 502, { ok: false, error: "Kanal nicht erreichbar. Prüfe Kanal-ID und Bot-Berechtigungen; Details stehen in den Render-Logs." });
+if (!channel) return json(res, 502, { ok: false, error: "Kanal nicht erreichbar. Prüfe Kanal-ID und Bot-Berechtigungen im FrozenRun-Protokoll." });
 try {
   const sent = await channel.send({ content: "🧪 **FrozenRun Verbindungstest** – dieser Kanal ist erreichbar. (" + new Date().toLocaleString("de-DE") + ")", allowedMentions: { parse: [] } });
   console.log("[DISCORD TEST] Testnachricht erfolgreich:", key, sent.id);
@@ -2361,10 +2320,9 @@ webServer.maxRequestsPerSocket = 1_000;
 webServer.listen(PORT, HOST, () => {
 addEvent(`Webserver läuft auf http://${HOST}:${PORT}`, "success");
 addEvent("FrozenRun-Webserver gestartet.", "info");
-addEvent(`Anmeldelink: ${PUBLIC_URL}/login`, "info");
 });
 // ============================================================
-// Discord-Integration (alle Geheimnisse ausschließlich über Render-Env)
+// Discord-Integration (Zugangsdaten werden lokal in der Windows-App verschlüsselt gespeichert)
 // ============================================================
 function discordCanControl(interaction) {
   if (!interaction.inGuild()) return false;
@@ -2416,7 +2374,6 @@ function buildDiscordCommands() {
   return [
     new SlashCommandBuilder().setName("dashboard").setDescription("Zeigt das öffentliche, dauerhaft aktualisierte FrozenRun-Control-Center"),
     new SlashCommandBuilder().setName("uptime").setDescription("Zeigt die Minecraft-Laufzeit live und dauerhaft in Discord"),
-    new SlashCommandBuilder().setName("webseite").setDescription("Zeigt den Webportal-Link und erklärt die FrozenRun-Webseite"),
     new SlashCommandBuilder().setName("bot-status").setDescription("Zeigt Minecraft-Status und Koordinaten"),
     new SlashCommandBuilder().setName("bot-start").setDescription("Startet den Minecraft-Bot"),
     new SlashCommandBuilder().setName("bot-stop").setDescription("Stoppt den Minecraft-Bot"),
@@ -2548,26 +2505,9 @@ async function handleDiscordInteraction(interaction) {
   }
   if (!interaction.isChatInputCommand()) return;
   const command = interaction.commandName;
-  if (command === "webseite") {
-    const websiteUrl = `${PUBLIC_URL}/gast`;
-    const embed = new EmbedBuilder()
-      .setColor(0x5865F2)
-      .setTitle("🌐 FrozenRun – Öffentliches Webportal")
-      .setDescription("Hier findest du das FrozenRun-Dashboard im **Gastmodus**. Der Gastmodus ist für alle erreichbar und erlaubt es, die verfügbaren Live-Daten anzusehen, ohne sich anzumelden.")
-      .addFields(
-        { name: "👁 Gastmodus – nur ansehen", value: "Sieh Minecraft-Status, Spieler, Server, Koordinaten, Uptime, Systemmeldungen und den Discord-Verbindungsstatus. Die Daten werden laufend aktualisiert.", inline: false },
-        { name: "🔒 Keine Eingaben oder Steuerung", value: "Im Gastmodus können keine Bot-Aktionen ausgeführt, keine Befehle gesendet, keine Einstellungen geändert und keine Testnachrichten verschickt werden. Die Steuerungsfunktionen sind deaktiviert.", inline: false },
-        { name: "🔐 Geschützter Admin-Zugang", value: "Wenn du den Bot tatsächlich steuern möchtest, nutze den normalen Login und deine eingerichteten Zugangsdaten. Teile niemals Passwörter oder private Zugangsdaten.", inline: false },
-        { name: "ℹ️ Verwendung dieses Befehls", value: "Der Link und diese Erklärung werden ausschließlich gesendet, wenn jemand **/webseite** aufruft. Es erfolgt keine automatische Veröffentlichung. Die Antwort ist öffentlich und für alle Mitglieder im Kanal sichtbar.", inline: false },
-        { name: "🔗 Gast-Dashboard öffnen", value: `[FrozenRun im Gastmodus ansehen](${websiteUrl})`, inline: false }
-      )
-      .setFooter({ text: "FrozenRun · Block Bande" });
-    await interaction.reply({ embeds: [embed], ephemeral: false, allowedMentions: { parse: [] } });
-    return;
-  }
   if (command === "dashboard" || command === "uptime") {
     if (!DISCORD_DASHBOARD_CHANNEL_ID) {
-      await interaction.reply({ content: "Bitte setze DISCORD_DASHBOARD_CHANNEL_ID in Render auf die ID des öffentlichen Discord-Kanals.", ephemeral: true });
+      await interaction.reply({ content: "Bitte trage die Dashboard-Kanal-ID im FrozenRun-Entwicklermodus ein.", ephemeral: true });
       return;
     }
     await updatePersistentDiscordMessages(true);
@@ -2619,7 +2559,7 @@ async function handleDiscordInteraction(interaction) {
 }
 async function startDiscordIntegration() {
   if (!DISCORD_TOKEN) {
-    addEvent("Discord ist nicht aktiviert (DISCORD_TOKEN fehlt); die Webseite läuft normal weiter.", "info");
+    addEvent("Discord ist nicht aktiviert (DISCORD_TOKEN fehlt); die lokale App bleibt verfügbar.", "info");
     return;
   }
   if (!DISCORD_CLIENT_ID) {
@@ -2636,7 +2576,6 @@ async function startDiscordIntegration() {
     discordClient.once(Events.ClientReady, async client => {
       discordReady = true;
       addEvent(`Discord verbunden als ${client.user.tag}.`, "success");
-      void sendDiscordLog(`🔐 Webportal-Anmeldung: ${PUBLIC_URL}/login`, "info");
       try {
         const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
         const commands = buildDiscordCommands();
