@@ -166,6 +166,7 @@ let discordStatusTimer = null;
 let discordChatRelayLastAt = 0;
 let discordDashboardMessage = null;
 let discordUptimeMessage = null;
+let discordPersistentSignature = "";
 // 3D ist standardmäßig ausgeschaltet und kann im Dashboard aktiviert werden.
 const world3DSettingsFile = path.join(process.env.DATA_DIR || __dirname, "frozenrun-world3d.json");
 const uiSettingsFile = path.join(process.env.DATA_DIR || __dirname, "frozenrun-ui-settings.json");
@@ -1960,7 +1961,7 @@ res.setHeader("Origin-Agent-Cluster", "?1");
 if (isSecureRequest(req)) res.setHeader("Strict-Transport-Security", "max-age=31536000");
 res.setHeader("Cache-Control", "no-store");
 const url = String(req.url || "/").split("?")[0];
-// Render health check: unabhängig von Login, Minecraft und Discord erreichbar.
+// Lokaler Health-Check für den Start der Desktop-App.
 if (req.method === "GET" && url === "/health") {
   return json(res, 200, { ok: true, service: "FrozenRun", status: "healthy" });
 }
@@ -2410,6 +2411,11 @@ async function findOrCreateDiscordMessage(channel, title, payload) {
 }
 async function updatePersistentDiscordMessages(createIfMissing = false) {
   if (!discordReady || !discordClient || !DISCORD_DASHBOARD_CHANNEL_ID) return;
+  const signature = [
+    mcOnline, connecting, laufenAktiv, formatLiveUptime(), formatKoordinaten(),
+    aktuellesGeld, letzterFehler || "", discordReady
+  ].join("|");
+  if (!createIfMissing && signature === discordPersistentSignature && discordDashboardMessage && discordUptimeMessage) return;
   const channel = await discordClient.channels.fetch(DISCORD_DASHBOARD_CHANNEL_ID).catch(() => null);
   if (!channel?.isTextBased() || !channel.messages) {
     addEvent("Discord-Dashboard-Kanal nicht erreichbar. Prüfe DISCORD_DASHBOARD_CHANNEL_ID und Bot-Rechte.", "error");
@@ -2436,7 +2442,9 @@ async function updatePersistentDiscordMessages(createIfMissing = false) {
       discordUptimeMessage = recent.find(message => message.author?.id === discordClient.user.id && message.embeds?.some(embed => embed.title === "FrozenRun · Live Uptime")) || null;
       if (discordUptimeMessage) discordUptimeMessage = await discordUptimeMessage.edit(uptimePayload);
     }
+    discordPersistentSignature = signature;
   } catch (err) {
+    discordPersistentSignature = "";
     addEvent("Discord-Dashboard konnte nicht aktualisiert werden: " + (err?.message || err), "error");
   }
 }
