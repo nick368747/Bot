@@ -29,6 +29,9 @@ async function run() {
       await sleep(250);
     }
     assert.equal(ready, true, "HTTP server starts and serves login");
+    assert.match(logs, /Webserver läuft auf http:\/\/127\.0\.0\.1:/, "server binds only to loopback");
+    const guestPage = await request("/gast");
+    assert.equal(guestPage.status, 404, "public guest page is removed");
     const unauth = await request("/api/status");
     assert.equal(unauth.status, 401, "dashboard API rejects unauthenticated access");
     for (const route of ["/api/minecraft/start", "/api/minecraft/stop", "/api/minecraft/reconnect",
@@ -38,9 +41,9 @@ async function run() {
       assert.equal(protectedResponse.status, 401, route + " rejects unauthenticated requests");
     }
     const guestStatus = await request("/api/guest/status");
-    assert.equal(guestStatus.status, 200, "guest status endpoint is public");
+    assert.equal(guestStatus.status, 404, "public guest status endpoint is removed");
     const guestDiscord = await request("/api/guest/discord/status");
-    assert.equal(guestDiscord.status, 200, "guest Discord status endpoint is public");
+    assert.equal(guestDiscord.status, 404, "public guest Discord endpoint is removed");
     const login = await request("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) });
     assert.equal(login.status, 200, "valid login succeeds");
     const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
