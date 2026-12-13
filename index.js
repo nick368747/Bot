@@ -149,7 +149,7 @@ function formatDurationLong(seconds) {
   return days ? days + " T. " + hours + " Std. " : hours + " Std. " + minutes + " Min.";
 }
 
-// Discord bleibt optional: Ohne DISCORD_TOKEN läuft die Webseite unverändert weiter.
+// Discord ist optional: Ohne DISCORD_TOKEN bleibt die lokale App verfügbar.
 const DISCORD_TOKEN = String(process.env.DISCORD_TOKEN || "").trim();
 const DISCORD_CLIENT_ID = String(process.env.DISCORD_CLIENT_ID || "").trim();
 const DISCORD_GUILD_ID = String(process.env.DISCORD_GUILD_ID || "").trim();
@@ -924,7 +924,7 @@ mcBot.queue("text", {
   has_filtered_message: false,
   filtered_message: ""
 });
-addChat("Webseite", text, "system");
+addChat("FrozenRun", text, "system");
 return true;
 }
 async function sendCommand(command) {
@@ -2045,15 +2045,6 @@ if (req.method === "GET" && (url === "/v3" || url === "/v3/")) {
   res.writeHead(302, { Location: "/" });
   return res.end();
 }
-if (req.method === "GET" && (url === "/gast" || url === "/gast/")) {
-  try {
-    const dashboard = fs.readFileSync(path.join(__dirname, "desktop", "ui", "index.html"));
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" });
-    return res.end(dashboard);
-  } catch (err) {
-    return json(res, 404, { ok: false, error: "FrozenRun Gast-Dashboard-Datei fehlt." });
-  }
-}
 if (req.method === "GET" && (url === "/login" || url === "/login/")) {
   res.writeHead(200, {
     "Content-Type": "text/html; charset=utf-8",
@@ -2475,7 +2466,7 @@ function buildDiscordDashboardEmbed() {
       { name: "Server", value: `${MC_HOST}:${MC_PORT}`.slice(0, 100), inline: true },
       { name: "Uptime", value: formatLiveUptime(), inline: true },
       { name: "Koordinaten", value: formatKoordinaten(), inline: true },
-      { name: "Webportal", value: `Version ${APP_VERSION}`, inline: true },
+      { name: "App-Version", value: APP_VERSION, inline: true },
       { name: "Letzter Fehler", value: letzterFehler ? String(letzterFehler).slice(0, 900) : "Keiner bekannt", inline: false }
     )
     .setFooter({ text: "FrozenRun · Nutze die Buttons zur Steuerung" })
