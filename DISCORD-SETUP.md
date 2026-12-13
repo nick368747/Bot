@@ -1,17 +1,25 @@
 # Discord-Anbindung für FrozenRun
 
-Die Discord-Integration ist optional. Ohne `DISCORD_TOKEN` startet die Webseite weiterhin ohne Discord.
+FrozenRun läuft ausschließlich als lokale Windows-Desktop-App. Es gibt keinen Render-Dienst und kein öffentliches Webportal. Discord wird direkt von FrozenRun auf deinem PC verbunden.
 
-## Render-Umgebungsvariablen
+## Discord in FrozenRun einrichten
 
-In Render unter **Environment** setzen (Werte nicht in Dateien oder Chat-Nachrichten eintragen):
+1. Öffne FrozenRun und gehe zu **Entwicklermodus**.
+2. Trage dort Bot-Token und Application ID ein.
+3. Trage optional die Server-ID und die Kanal-IDs ein.
+4. Lege unter **Berechtigungen** die erlaubten Discord-Benutzer- oder Rollen-IDs fest.
+5. Klicke auf **Zugangsdaten sicher speichern** und starte FrozenRun neu.
+
+Die Zugangsdaten werden mit Windows DPAPI über Electron `safeStorage` verschlüsselt im Windows-Benutzerprofil gespeichert. Sie gehören nicht in GitHub, Screenshots oder Chat-Nachrichten.
+
+## Benötigte Discord-Einstellungen
 
 - `DISCORD_TOKEN`: Bot-Token aus dem Discord Developer Portal.
 - `DISCORD_CLIENT_ID`: Application ID der Discord-App.
-- `DISCORD_GUILD_ID` (optional): Server-ID. Wenn gesetzt, werden Slash-Befehle nur für diesen Server registriert und sind beim Testen schneller verfügbar.
-- `DISCORD_CHAT_CHANNEL_ID` (optional): Zielkanal für eingehende Minecraft-Chatnachrichten in Discord. Discord-Nachrichten werden nicht an Minecraft zurückgesendet.
-- `DISCORD_LOG_CHANNEL_ID` (optional): Textkanal für Fehler, Warnungen und wichtige Statusmeldungen.
-- `DISCORD_DASHBOARD_CHANNEL_ID` (empfohlen): Öffentlicher Textkanal, in dem FrozenRun automatisch genau eine dauerhafte Control-Center-Nachricht und eine Live-Uptime-Nachricht erstellt und nach Neustarts wiederfindet. Wenn nicht gesetzt, wird `DISCORD_LOG_CHANNEL_ID`, danach `DISCORD_CHAT_CHANNEL_ID` verwendet.
+- `DISCORD_GUILD_ID` (optional): Server-ID. Wenn gesetzt, werden Slash-Befehle nur für diesen Server registriert.
+- `DISCORD_CHAT_CHANNEL_ID` (optional): Kanal, in den Minecraft-Chatmeldungen gespiegelt werden.
+- `DISCORD_LOG_CHANNEL_ID` (optional): Kanal für Fehler, Warnungen und wichtige Statusmeldungen.
+- `DISCORD_DASHBOARD_CHANNEL_ID` (empfohlen): Kanal für das dauerhafte FrozenRun-Control-Center und die Live-Uptime-Anzeige.
 - `DISCORD_ALLOWED_USER_IDS` (optional): Kommagetrennte Discord-Benutzer-IDs, die den Bot steuern dürfen.
 - `DISCORD_ALLOWED_ROLE_IDS` (optional): Kommagetrennte Rollen-IDs, die den Bot steuern dürfen.
 
@@ -19,25 +27,27 @@ Wenn keine Benutzer- oder Rollen-IDs konfiguriert sind, erfordern Steuerbefehle 
 
 ## Discord Developer Portal
 
-1. Unter **Bot** den Bot anlegen und den Token nur in Render eintragen.
-2. Für Nachrichten, die im konfigurierten Chat-Kanal geschrieben werden, unter **Privileged Gateway Intents** den **Message Content Intent** einschalten.
-3. Den Bot mit den Scopes `bot` und `applications.commands` zum Server hinzufügen. Er braucht im Dashboard-Kanal mindestens **View Channel**, **Send Messages**, **Read Message History** und **Embed Links**. Für die Buttons gelten zusätzlich die konfigurierten Benutzer-/Rollenrechte.
-4. Nach dem Eintragen der Variablen den Render-Service neu deployen.
+1. Öffne im Discord Developer Portal deine Anwendung und gehe zu **Bot**.
+2. Kopiere den Bot-Token direkt in den Entwicklermodus von FrozenRun.
+3. Wenn du Minecraft-Chatmeldungen aus Discord-Kanälen einlesen möchtest, aktiviere unter **Privileged Gateway Intents** den **Message Content Intent**.
+4. Lade den Bot mit den Scopes `bot` und `applications.commands` auf deinen Discord-Server ein.
+5. Gib ihm im Dashboard-Kanal mindestens **View Channel**, **Send Messages**, **Read Message History** und **Embed Links**. Für Steuerbefehle gelten zusätzlich die konfigurierten Benutzer-/Rollenrechte.
 
 ## Slash-Befehle
 
-- `/dashboard`: verweist auf das öffentliche, dauerhaft aktualisierte Control Center.
-- `/uptime`: verweist auf die öffentliche Live-Uptime-Anzeige; beide Nachrichten werden beim Bot-Start automatisch wiedergefunden und bearbeitet, statt neu gepostet zu werden.
-- `/bot-status`: Online-Status, Koordinaten, Uptime und Laufstatus
-- `/bot-start`, `/bot-stop`, `/bot-reconnect`
-- `/bot-home`, `/bot-run`, `/bot-stoprun`
-- `/mc-command befehl:...`
+- `/dashboard`: erstellt oder aktualisiert das dauerhafte Discord-Control-Center.
+- `/uptime`: erstellt oder aktualisiert die Live-Uptime-Anzeige.
+- `/bot-status`: Online-Status, Koordinaten, Uptime und Laufstatus.
+- `/bot-start`, `/bot-stop`, `/bot-reconnect`.
+- `/bot-home`, `/bot-run`, `/bot-stoprun`.
+- `/mc-command befehl:...`.
 
-Der Discord-Presence-Status zeigt Minecraft-Status und Koordinaten. Eingehender Minecraft-Chat wird in den konfigurierten Discord-Chat-Kanal gespiegelt. Es gibt bewusst keine Discord-zu-Minecraft-Chatübertragung und keinen `/mc-chat`-Befehl. Fehler und Warnungen gehen an den Log-Kanal.
+Das Control-Center kann Minecraft direkt über Discord-Schaltflächen steuern. Der Discord-Presence-Status zeigt Minecraft-Status und Koordinaten. Eingehender Minecraft-Chat kann in den konfigurierten Discord-Chat-Kanal gespiegelt werden. Es gibt bewusst keine freie Discord-zu-Minecraft-Chatübertragung.
 
-## Sicherheit
+## Sicherheit und Betrieb
 
-- Tokens werden ausschließlich über Umgebungsvariablen gelesen.
-- Steuerbefehle und Dashboard-Buttons prüfen die Benutzer-/Rollen-Allowlist oder andernfalls die Server-Manage-Berechtigung. `/dashboard` und `/uptime` dürfen alle Servermitglieder aufrufen; die Statusnachrichten sind öffentlich lesbar.
-- Der Chat-Relay ist nur eingehend von Minecraft nach Discord aktiv. Freie Nachrichten aus Discord und der Website werden niemals in den Minecraft-Chat geschrieben; Ausgaben sind nur Slash-Befehle.
-- Keine Tokens in Logs, Screenshots, Quellcode oder Issues veröffentlichen. Falls ein Token versehentlich offengelegt wurde, im Developer Portal zurücksetzen.
+- FrozenRun bindet seinen internen HTTP-Server ausschließlich an `127.0.0.1`; er ist nicht als öffentlicher Webdienst gedacht.
+- Öffentliche Gast-Statusendpunkte und Webportal-Links wurden entfernt.
+- Steuerbefehle und Dashboard-Buttons prüfen die Benutzer-/Rollen-Allowlist oder andernfalls die Server-Manage-Berechtigung.
+- Keine Tokens in Logs, Screenshots, Quellcode oder Issues veröffentlichen. Falls ein Token offengelegt wurde, im Developer Portal zurücksetzen.
+- FrozenRun muss auf dem PC laufen, damit der Discord-Bot online bleibt.
