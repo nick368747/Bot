@@ -38,9 +38,9 @@ async function run() {
       assert.equal(protectedResponse.status, 401, route + " rejects unauthenticated requests");
     }
     const guestStatus = await request("/api/guest/status");
-    assert.equal(guestStatus.status, 200, "guest status endpoint is public");
+    assert.equal(guestStatus.status, 404, "public guest status endpoint is removed");
     const guestDiscord = await request("/api/guest/discord/status");
-    assert.equal(guestDiscord.status, 200, "guest Discord status endpoint is public");
+    assert.equal(guestDiscord.status, 404, "public guest Discord endpoint is removed");
     const login = await request("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) });
     assert.equal(login.status, 200, "valid login succeeds");
     const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
