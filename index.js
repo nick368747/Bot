@@ -2210,6 +2210,7 @@ res.writeHead(303, {
 });
 return res.end();
 }
+if (req.method === "GET") return json(res, 404, { ok: false, error: "Nicht gefunden." });
 if (req.method !== "POST") return json(res, 405, { ok: false, error: "Methode nicht erlaubt." });
 // CSRF-Schutz: Browser-Steuerungsanfragen muessen dieselbe Origin verwenden.
 if (url.startsWith("/api/") && req.headers.origin) {
