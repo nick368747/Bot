@@ -29,6 +29,9 @@ async function run() {
       await sleep(250);
     }
     assert.equal(ready, true, "HTTP server starts and serves login");
+    assert.match(logs, /Webserver läuft auf http:\/\/127\.0\.0\.1:/, "server binds only to loopback");
+    const guestPage = await request("/gast");
+    assert.equal(guestPage.status, 404, "public guest page is removed");
     const unauth = await request("/api/status");
     assert.equal(unauth.status, 401, "dashboard API rejects unauthenticated access");
     for (const route of ["/api/minecraft/start", "/api/minecraft/stop", "/api/minecraft/reconnect",
