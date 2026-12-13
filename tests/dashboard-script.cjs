@@ -4,6 +4,10 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const server = read("index.js");
+if (!server.includes('const HOST = "127.0.0.1"')) throw new Error("Desktop server must bind to loopback only");
+for (const removed of ["PUBLIC_URL", "RENDER_EXTERNAL_URL", "/api/guest/status", 'url === "/gast"', 'setName("webseite")']) {
+  if (server.includes(removed)) throw new Error("Legacy public hosting feature remains: " + removed);
+}
 for (const route of ['/terminal', '/chat', '/developer']) {
   if (!server.includes('url === "' + route + '"')) throw new Error("Missing desktop route: " + route);
 }
@@ -14,6 +18,9 @@ for (const [file, required] of [
   ["desktop/ui/terminal.html", ["LIVE BOT-KONSOLE", "/api/minecraft/command", "/api/minecraft/start", "/api/minecraft/stop", "/api/status"]]
 ]) {
   const html = read(file);
+  if (file === "desktop/ui/index.html" && /guestMode|guest-banner|guestBanner|\/api\/guest/.test(html)) {
+    throw new Error("Legacy public guest UI remains");
+  }
   for (const token of required) if (!html.includes(token)) throw new Error(file + " is missing " + token);
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
   for (const [i, match] of scripts.entries()) {
