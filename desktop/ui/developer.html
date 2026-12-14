@@ -21,31 +21,36 @@ main{min-width:0}.eyebrow{font-size:10px;letter-spacing:.2em;color:#a8baff;font-
 </section>
 <section class="card"><h2>Discord-Bot</h2>
 <div class="field"><label for="DISCORD_TOKEN">Bot-Token</label><input id="DISCORD_TOKEN" type="password" autocomplete="new-password" placeholder="Token einfügen · bleibt verborgen"></div>
-<div class="field"><label for="DISCORD_CLIENT_ID">Application / Client ID</label><input id="DISCORD_CLIENT_ID" placeholder="Discord Application ID"></div>
-<div class="field"><label for="DISCORD_GUILD_ID">Server / Guild ID</label><input id="DISCORD_GUILD_ID" placeholder="Discord Server ID"></div>
+<div class="field"><label for="DISCORD_CLIENT_ID">Application / Client ID</label><input id="DISCORD_CLIENT_ID" inputmode="numeric" autocomplete="off" placeholder="Discord Application ID"></div>
+<div class="field"><label for="DISCORD_GUILD_ID">Server / Guild ID</label><input id="DISCORD_GUILD_ID" inputmode="numeric" autocomplete="off" placeholder="Discord Server ID"></div>
 </section>
 <section class="card"><h2>Discord-Kanäle</h2>
-<div class="field"><label for="DISCORD_CHAT_CHANNEL_ID">Minecraft-Chat-Kanal-ID</label><input id="DISCORD_CHAT_CHANNEL_ID" placeholder="Channel ID"></div>
-<div class="field"><label for="DISCORD_LOG_CHANNEL_ID">Protokoll-Kanal-ID</label><input id="DISCORD_LOG_CHANNEL_ID" placeholder="Channel ID"></div>
-<div class="field"><label for="DISCORD_DASHBOARD_CHANNEL_ID">Dashboard-Kanal-ID</label><input id="DISCORD_DASHBOARD_CHANNEL_ID" placeholder="Channel ID"></div>
+<div class="field"><label for="DISCORD_CHAT_CHANNEL_ID">Minecraft-Chat-Kanal-ID</label><input id="DISCORD_CHAT_CHANNEL_ID" inputmode="numeric" autocomplete="off" placeholder="Channel ID"></div>
+<div class="field"><label for="DISCORD_LOG_CHANNEL_ID">Protokoll-Kanal-ID</label><input id="DISCORD_LOG_CHANNEL_ID" inputmode="numeric" autocomplete="off" placeholder="Channel ID"></div>
+<div class="field"><label for="DISCORD_DASHBOARD_CHANNEL_ID">Dashboard-Kanal-ID</label><input id="DISCORD_DASHBOARD_CHANNEL_ID" inputmode="numeric" autocomplete="off" placeholder="Channel ID"></div>
 </section>
 <section class="card"><h2>Minecraft-Verhalten</h2><div class="field"><label for="MC_AUTH_FLOW">Anmeldeverfahren</label><input id="MC_AUTH_FLOW" placeholder="live"></div><div class="field"><label for="MC_AUTH_DEVICE">Gerät / Plattform</label><input id="MC_AUTH_DEVICE" placeholder="Nintendo"></div><div class="field"><label for="MONEY_TARGET">Ziel für Geld-Funktion</label><input id="MONEY_TARGET" placeholder="Spielername"></div><div class="field"><label for="TPA_PLAYER_NAME">TPA-Zielspieler</label><input id="TPA_PLAYER_NAME" placeholder="Spielername"></div></section><section class="card"><h2>Berechtigungen</h2>
 <div class="field"><label for="DISCORD_ALLOWED_USER_IDS">Erlaubte Discord User IDs</label><input id="DISCORD_ALLOWED_USER_IDS" placeholder="IDs mit Komma trennen"></div>
 <div class="field"><label for="DISCORD_ALLOWED_ROLE_IDS">Erlaubte Discord Role IDs</label><input id="DISCORD_ALLOWED_ROLE_IDS" placeholder="IDs mit Komma trennen"></div>
 <div class="hint">Wenn keine IDs gesetzt sind, verwendet der Bot die Serverberechtigung „Manage Server“.</div>
 </section></div>
-<div class="actions"><button class="btn primary" id="save" type="button">Zugangsdaten sicher speichern</button><button class="btn" id="restart" type="button">FrozenRun neu starten</button></div><div id="toast" class="toast" role="status"></div>
+<div class="actions"><button class="btn primary" id="save" type="button">Zugangsdaten sicher speichern</button><button class="btn" id="clearIds" type="button">Gespeicherte Discord-IDs löschen</button><button class="btn" id="restart" type="button">FrozenRun neu starten</button></div><div id="toast" class="toast" role="status"></div>
 </main></div>
 <script>
 const $=id=>document.getElementById(id);
 const keys=["MC_HOST","MC_PORT","MC_USERNAME","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
 function toast(v,bad=false){$("toast").textContent=v;$("toast").style.color=bad?"#ff718b":"#48d6a1"}
+const discordIdKeys=["DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID"];
+const discordListKeys=["DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS"];
+function validSnowflake(value){return /^\\d{17,20}$/.test(value)&&BigInt(value)<=18446744073709551615n}
+function validateDiscordFields(){for(const key of discordIdKeys){const value=$(key).value.trim();if(value&&!validSnowflake(value))throw new Error(key+": Discord-IDs müssen 17 bis 20 Ziffern enthalten.")}for(const key of discordListKeys){const value=$(key).value.trim();if(value){const ids=value.split(/[,;\\s]+/u).filter(Boolean);if(ids.some(id=>!validSnowflake(id)))throw new Error(key+": Bitte nur gültige Discord-IDs eintragen (17 bis 20 Ziffern).")}}}
 async function api(url){const r=await fetch(url,{credentials:"same-origin",cache:"no-store"});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Anfrage fehlgeschlagen");return d}
 async function refresh(){try{const d=await api("/api/status");$("mcState").textContent=d.online?"Minecraft: Online":d.starting?"Minecraft: Verbindet":"Minecraft: Offline";$("lastError").textContent=d.error||"Kein Fehler gemeldet.";try{const discord=await api("/api/discord/status");$("discordState").textContent=discord.connected?"Discord: Verbunden":discord.configured?"Discord: Nicht verbunden":"Discord: Zugangsdaten fehlen"}catch(e){$("discordState").textContent="Discord-Status nicht verfügbar: "+e.message}}catch(e){$("lastError").textContent=e.message}}
 $("refresh").addEventListener("click",refresh);refresh();
 const bridge=window.frozenRunDesktop;
 if(!bridge){$("storageStatus").textContent="Nur in der installierten Windows-App verfügbar";$("save").disabled=true;$("restart").disabled=true;toast("Öffne den Entwicklermodus in der installierten FrozenRun-App.",true)}
 else{bridge.getBotConfigStatus().then(d=>{$("storageStatus").textContent=d.available?(d.configured?"Verschlüsselte Zugangsdaten vorhanden":"Sichere Speicherung verfügbar"):"Windows-Verschlüsselung nicht verfügbar";}).catch(e=>toast(e.message,true))}
-$("save").addEventListener("click",async()=>{if(!bridge)return;const data={};for(const key of keys)data[key]=$(key).value.trim();$("save").disabled=true;try{const result=await bridge.saveBotConfig(data);for(const key of keys)$(key).value="";toast("Zugangsdaten verschlüsselt gespeichert. Bitte FrozenRun neu starten.");$("storageStatus").textContent="Verschlüsselte Konfiguration gespeichert";}catch(e){toast(e.message,true)}finally{$("save").disabled=false}});
+$("save").addEventListener("click",async()=>{if(!bridge)return;const data={};for(const key of keys)data[key]=$(key).value.trim();try{validateDiscordFields()}catch(error){toast(error.message,true);return}$("save").disabled=true;try{await bridge.saveBotConfig(data);for(const key of keys)$(key).value="";toast("Zugangsdaten verschlüsselt gespeichert. Bitte FrozenRun neu starten.");$("storageStatus").textContent="Verschlüsselte Konfiguration gespeichert";}catch(e){toast(e.message,true)}finally{$("save").disabled=false}});
+$("clearIds").addEventListener("click",async()=>{if(!bridge||!confirm("Alle gespeicherten Discord-IDs und Berechtigungslisten entfernen?"))return;$("clearIds").disabled=true;try{await bridge.saveBotConfig({clearKeys:[...discordIdKeys,...discordListKeys]});toast("Gespeicherte Discord-IDs wurden entfernt. Bitte FrozenRun neu starten.");}catch(e){toast(e.message,true)}finally{$("clearIds").disabled=false}});
 $("restart").addEventListener("click",()=>{if(bridge&&confirm("FrozenRun jetzt neu starten?"))bridge.restartApp().catch(e=>toast(e.message,true))});
 </script></body></html>
