@@ -786,7 +786,6 @@ profilesFolder: MC_PROFILES_FOLDER,
 authflow
 });
 mcBot = client;
-connecting = false;
 client.on("level_chunk", packet => { if (world3DEnabled && generation === connectionGeneration) void decodeLevelChunk(packet); });
 client.on("subchunk", packet => { if (world3DEnabled && generation === connectionGeneration) void decodeSubChunk(packet); });
 client.on("start_game", async packet => {
@@ -854,6 +853,7 @@ headYaw: Number(packet.head_yaw ?? packet.rotation?.head_yaw ?? packet.yaw) || 0
 });
 client.on("error", err => {
 letzterFehler = err?.message || String(err);
+if (generation === connectionGeneration && !mcOnline) connecting = false;
 addEvent(`Minecraft-Fehler: ${letzterFehler}`, "error");
 });
 client.on("close", () => {
@@ -936,6 +936,7 @@ if (value.length > 256) throw new Error("Befehl ist zu lang.");
 const output = await minecraftCommand(value);
 if (output) addChat("Befehl", `${value}\n${output}`, "command");
 else addChat("Befehl", value, "command");
+addEvent(`Minecraft-Befehl ausgeführt: ${value}${output ? " · Antwort: " + String(output).slice(0, 1000) : " · keine Textantwort erhalten"}`, output ? "success" : "info");
 return output;
 }
 async function geldSenden(betragInput) {
@@ -1356,7 +1357,7 @@ const chatSignature=d.chat.length?d.chat.map(x=>String(x.time)+'|'+String(x.sour
 const eventSignature=d.events.length?d.events.map(x=>String(x.time)+'|'+String(x.type)+'|'+String(x.message)).join('\n'):'';if(eventSignature!==lastEventSignature){$('events').innerHTML=d.events.slice().reverse().map(x=>'<div class="event '+escapeHtml(x.type)+'"><span class="time">'+fmtTime(x.time)+'</span> '+escapeHtml(x.message)+'</div>').join('');lastEventSignature=eventSignature;}
 const terminalOutput=$('fr-terminal-output');if(terminalOutput){const nearBottom=terminalOutput.scrollHeight-terminalOutput.scrollTop-terminalOutput.clientHeight<70;const terminalSignature=eventSignature;if(terminalSignature!==window.__frTerminalSignature){terminalOutput.innerHTML=d.events.length?d.events.slice(-120).map(x=>{const type=['error','success','warning','auth'].includes(x.type)?x.type:'info';return '<div class="fr-terminal-line '+type+'"><span class="fr-terminal-time">'+fmtTime(x.time)+'</span><span class="fr-terminal-type">['+escapeHtml(String(type).toUpperCase())+']</span><span class="fr-terminal-message">'+escapeHtml(x.message)+'</span></div>';}).join(''):'<div class="fr-terminal-empty">Noch keine Bot-Ausgaben. Starte den Bot, um Live-Meldungen zu sehen.</div>';window.__frTerminalSignature=terminalSignature;if(nearBottom)terminalOutput.scrollTop=terminalOutput.scrollHeight;}$('fr-terminal-count').textContent=d.events.length+' Meldungen';$('fr-terminal-state').textContent=d.online?'MINECRAFT ONLINE':d.starting?'VERBINDET':'BEREIT';}
 }
-function formatMinecraftText(value){const colors={'0':'#000000','1':'#0000AA','2':'#00AA00','3':'#00AAAA','4':'#AA0000','5':'#AA00AA','6':'#FFAA00','7':'#AAAAAA','8':'#555555','9':'#5555FF','a':'#55FF55','b':'#55FFFF','c':'#FF5555','d':'#FF55FF','e':'#FFFF55','f':'#FFFFFF'};let state={color:null,bold:false,italic:false,under:false,strike:false};let out='',part='';const flush=()=>{if(!part)return;let style='';if(state.color)style+='color:'+state.color+';';if(state.bold)style+='font-weight:700;';if(state.italic)style+='font-style:italic;';let dec=[];if(state.under)dec.push('underline');if(state.strike)dec.push('line-through');if(dec.length)style+='text-decoration:'+dec.join(' ')+';';out+=style?'<span style="'+style+'">'+escapeHtml(part)+'</span>':escapeHtml(part);part='';};const s=String(value??'');for(let i=0;i<s.length;i++){if(s[i]==='§'&&i+1<s.length){const code=s[++i].toLowerCase();if(!/[0-9a-fk-or]/.test(code)){part+='§'+code;continue;}flush();if(colors[code])state={color:colors[code],bold:false,italic:false,under:false,strike:false};else if(code==='r')state={color:null,bold:false,italic:false,under:false,strike:false};else if(code==='l')state.bold=true;else if(code==='o')state.italic=true;else if(code==='n')state.under=true;else if(code==='m')state.strike=true;else if(code==='k'){}continue;}part+=s[i];}flush();return out;}
+function formatMinecraftText(value){const colors={'0':'#9ba9c4','1':'#83aaff','2':'#72da96','3':'#70d7d3','4':'#ff7d8b','5':'#d5a0ff','6':'#ffd27b','7':'#d3dded','8':'#a4b0c5','9':'#8faaff','a':'#80e6a2','b':'#82e4e6','c':'#ff9292','d':'#eda9ef','e':'#ffec91','f':'#ffffff'};let state={color:null,bold:false,italic:false,under:false,strike:false};let out='',part='';const flush=()=>{if(!part)return;let style='';if(state.color)style+='color:'+state.color+';';if(state.bold)style+='font-weight:700;';if(state.italic)style+='font-style:italic;';let dec=[];if(state.under)dec.push('underline');if(state.strike)dec.push('line-through');if(dec.length)style+='text-decoration:'+dec.join(' ')+';';out+=style?'<span style="'+style+'">'+escapeHtml(part)+'</span>':escapeHtml(part);part='';};const s=String(value??'');for(let i=0;i<s.length;i++){if(s[i]==='§'&&i+1<s.length){const code=s[++i].toLowerCase();if(!/[0-9a-fk-or]/.test(code)){part+='§'+code;continue;}flush();if(colors[code])state={color:colors[code],bold:false,italic:false,under:false,strike:false};else if(code==='r')state={color:null,bold:false,italic:false,under:false,strike:false};else if(code==='l')state.bold=true;else if(code==='o')state.italic=true;else if(code==='n')state.under=true;else if(code==='m')state.strike=true;else if(code==='k'){}continue;}part+=s[i];}flush();return out;}
 function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[
 c]))}
 async function api(path,body,extraHeaders){
@@ -1906,18 +1907,18 @@ html,body{position:fixed!important;inset:0!important;width:100%!important;height
  const main=document.createElement('section'); main.className='fr-main';
  const nav=document.createElement('nav'); nav.className='fr-nav'; nav.setAttribute('aria-label','App-Navigation');
  const pages=document.createElement('div'); pages.className='fr-pages';
- const defs=[['overview','Übersicht','Dein FrozenRun auf einen Blick.'],['control','Steuerung','Bot starten, stoppen und Aktionen ausführen.'],['chat','Minecraft-Chat','Nachrichten live lesen und senden.'],['tools','Werkzeuge','Geld senden, Befehle und Ereignisse.'],['terminal','Bot-Terminal','Live-Ausgaben, Verbindungen und Fehler des Bot-Systems.'],['settings','Einstellungen','Darstellung und Verhalten der Desktop-Oberfläche.'],['developer','Entwicklermodus','Technische Übersicht und Zugangsdaten verwalten.']];
+ const defs=[['overview','Übersicht','Dein FrozenRun auf einen Blick.'],['control','Steuerung','Bot starten, stoppen und Aktionen ausführen.'],['chat','Minecraft-Chat','Nachrichten live lesen und senden.'],['tools','Werkzeuge','Geld senden und Bot-Werkzeuge verwenden.'],['events','Protokolle','Systemereignisse, Warnungen und Fehler nachvollziehen.'],['terminal','Bot-Terminal','Minecraft-Befehle und Live-Ausgaben des Bot-Systems.'],['settings','Einstellungen','Darstellung und Verhalten der Desktop-Oberfläche.'],['developer','Entwicklermodus','Technische Übersicht und Zugangsdaten verwalten.']];
  const pageMap={};
- defs.forEach(([id,label,desc],i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',()=>activate(id));nav.appendChild(btn);const page=document.createElement('section');page.className='fr-page'+(i===0?' active':'');page.dataset.page=id;page.innerHTML='<h1>'+label+'</h1><p class="fr-description">'+desc+'</p>';pages.appendChild(page);pageMap[id]={btn,page};});
+ defs.forEach(([id,label,desc],i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',()=>{const bridge=window.frozenRunDesktop;if(bridge&&typeof bridge.openView==='function'){bridge.openView(id).catch(error=>console.error('FrozenRun-Fenster konnte nicht geöffnet werden:',error));return;}activate(id);});nav.appendChild(btn);const page=document.createElement('section');page.className='fr-page'+(i===0?' active':'');page.dataset.page=id;page.innerHTML='<h1>'+label+'</h1><p class="fr-description">'+desc+'</p>';pages.appendChild(page);pageMap[id]={btn,page};});
  function move(node,id){if(node)pageMap[id].page.appendChild(node);}
  if(top){top.classList.add('fr-topbar');shell.appendChild(top);}
  layout.append(side,main);side.insertBefore(nav,side.querySelector('.fr-side-foot'));main.append(pages);shell.append(layout);root.replaceWith(shell);
  if(stats)side.insertBefore(stats,side.firstChild.nextSibling);
  if(auth)pageMap.overview.page.appendChild(auth);
  const overview=document.createElement('div');overview.className='card';overview.innerHTML='<strong>Willkommen bei FrozenRun</strong><p style="color:#9eafd0;margin-bottom:0">Wähle links oben einen Bereich. Der Status in der Seitenleiste aktualisiert sich automatisch.</p>';pageMap.overview.page.appendChild(overview);
- move(control,'control');move(chat,'chat');move(money,'tools');move(events,'tools');
+ move(control,'control');move(chat,'chat');move(money,'tools');move(events,'events');
  const terminal=document.createElement('section');terminal.className='fr-terminal-card';terminal.innerHTML='<div class="fr-terminal-head"><div><h2>Bot-Terminal</h2><p>Live-Protokoll des Bot-Prozesses · Minecraft- und Discord-Meldungen · Aktualisierung alle 2 Sekunden</p></div><span class="fr-terminal-state" id="fr-terminal-state">BEREIT</span></div><div class="fr-terminal-output" id="fr-terminal-output" role="log" aria-live="polite" aria-relevant="additions text"><div class="fr-terminal-empty">Warte auf Bot-Ausgaben …</div></div><div class="fr-terminal-foot"><span id="fr-terminal-count">0 Meldungen</span><button class="btn" id="fr-terminal-end" type="button">Zum Ende</button></div>';pageMap.terminal.page.appendChild(terminal);if(command){const commandHeading=command.querySelector('h2');if(commandHeading)commandHeading.textContent='Befehlszeile · Minecraft';pageMap.terminal.page.appendChild(command);}
- const devCard=document.createElement('section');devCard.className='card fr-config-card';devCard.innerHTML='<h2>Bot-Zugangsdaten und IDs</h2><p class="fr-config-note">Diese Angaben werden direkt von FrozenRun verwendet. Discord-Token und andere Geheimnisse werden verschlüsselt auf diesem Windows-PC gespeichert. Gespeicherte Geheimnisse werden nie wieder im Klartext angezeigt.</p><div id="fr-config-unavailable" class="fr-config-message">Prüfe Desktop-Verbindung …</div><form id="fr-config-form"><div class="fr-config-grid"><label>Discord Bot-Token<input name="DISCORD_TOKEN" type="password" autocomplete="new-password" placeholder="Token hier eintragen"></label><label>Discord Application-ID<input name="DISCORD_CLIENT_ID" inputmode="numeric" autocomplete="off" placeholder="Application-ID"></label><label>Discord Server-/Guild-ID<input name="DISCORD_GUILD_ID" inputmode="numeric" autocomplete="off" placeholder="Guild-ID"></label><label>Minecraft Server-Adresse<input name="MC_HOST" autocomplete="off" placeholder="z. B. blockbande.de"></label><label>Minecraft Port<input name="MC_PORT" inputmode="numeric" autocomplete="off" placeholder="19132"></label><label>Minecraft Spielername<input name="MC_USERNAME" autocomplete="off" placeholder="Xbox-Spielername"></label><label>Discord Chat-Kanal-ID<input name="DISCORD_CHAT_CHANNEL_ID" inputmode="numeric" autocomplete="off" placeholder="Channel-ID"></label><label>Discord Log-Kanal-ID<input name="DISCORD_LOG_CHANNEL_ID" inputmode="numeric" autocomplete="off" placeholder="Channel-ID"></label><label>Discord Dashboard-Kanal-ID<input name="DISCORD_DASHBOARD_CHANNEL_ID" inputmode="numeric" autocomplete="off" placeholder="Channel-ID"></label><label>Erlaubte Discord Benutzer-IDs<input name="DISCORD_ALLOWED_USER_IDS" autocomplete="off" placeholder="IDs mit Komma trennen"></label><label>Erlaubte Discord Rollen-IDs<input name="DISCORD_ALLOWED_ROLE_IDS" autocomplete="off" placeholder="IDs mit Komma trennen"></label><label>Geld-Zielspieler<input name="MONEY_TARGET" autocomplete="off" placeholder="Spielername"></label><label>TPA-Zielspieler<input name="TPA_PLAYER_NAME" autocomplete="off" placeholder="Spielername"></label><label>Microsoft-Anmeldeverfahren<input name="MC_AUTH_FLOW" autocomplete="off" placeholder="live"></label><label>Microsoft-Gerät<input name="MC_AUTH_DEVICE" autocomplete="off" placeholder="Nintendo"></label></div><div class="fr-config-actions"><button class="btn primary" id="fr-config-save" type="submit">Zugangsdaten sicher speichern</button><button class="btn" id="fr-config-restart" type="button">App neu starten</button></div></form><div id="fr-config-status" class="fr-config-message" role="status" aria-live="polite"></div><p class="fr-config-note">Nach dem Speichern ist ein Neustart erforderlich. Der Discord-Bot verbindet sich beim nächsten App-Start automatisch. Minecraft meldest du anschließend über „MC Anmeldung“ an.</p><a class="btn" href="/developer">Weitere Entwicklerfunktionen öffnen</a>';pageMap.developer.page.appendChild(devCard);
+ const devCard=document.createElement('section');devCard.className='card fr-config-card';devCard.innerHTML='<h2>Bot-Zugangsdaten und IDs</h2><p class="fr-config-note">Diese Angaben werden direkt von FrozenRun verwendet. Discord-Token und andere Geheimnisse werden verschlüsselt auf diesem Windows-PC gespeichert. Gespeicherte Geheimnisse werden nie wieder im Klartext angezeigt.</p><div id="fr-config-unavailable" class="fr-config-message">Prüfe Desktop-Verbindung …</div><form id="fr-config-form"><div class="fr-config-grid"><label>Discord Bot-Token<input name="DISCORD_TOKEN" type="password" autocomplete="new-password" placeholder="Token hier eintragen"></label><label>Discord Application-ID<input name="DISCORD_CLIENT_ID" inputmode="numeric" autocomplete="off" placeholder="Application-ID"></label><label>Discord Server-/Guild-ID<input name="DISCORD_GUILD_ID" inputmode="numeric" autocomplete="off" placeholder="Guild-ID"></label><label>Minecraft Server-Adresse<input name="MC_HOST" autocomplete="off" placeholder="z. B. blockbande.de"></label><label>Minecraft Port<input name="MC_PORT" inputmode="numeric" autocomplete="off" placeholder="19132"></label><label>Minecraft Spielername<input name="MC_USERNAME" autocomplete="off" placeholder="Xbox-Spielername"></label><label>Discord Chat-Kanal-ID<input name="DISCORD_CHAT_CHANNEL_ID" inputmode="numeric" autocomplete="off" placeholder="Channel-ID"></label><label>Discord Log-Kanal-ID<input name="DISCORD_LOG_CHANNEL_ID" inputmode="numeric" autocomplete="off" placeholder="Channel-ID"></label><label>Discord Dashboard-Kanal-ID<input name="DISCORD_DASHBOARD_CHANNEL_ID" inputmode="numeric" autocomplete="off" placeholder="Channel-ID"></label><label>Erlaubte Discord Benutzer-IDs<input name="DISCORD_ALLOWED_USER_IDS" autocomplete="off" placeholder="IDs mit Komma trennen"></label><label>Erlaubte Discord Rollen-IDs<input name="DISCORD_ALLOWED_ROLE_IDS" autocomplete="off" placeholder="IDs mit Komma trennen"></label><label>Geld-Zielspieler<input name="MONEY_TARGET" autocomplete="off" placeholder="Spielername"></label><label>TPA-Zielspieler<input name="TPA_PLAYER_NAME" autocomplete="off" placeholder="Spielername"></label><label>Microsoft-Anmeldeverfahren<input name="MC_AUTH_FLOW" autocomplete="off" placeholder="live"></label><label>Microsoft-Gerät<input name="MC_AUTH_DEVICE" autocomplete="off" placeholder="Nintendo"></label></div><div class="fr-config-actions"><button class="btn primary" id="fr-config-save" type="submit">Zugangsdaten sicher speichern</button><button class="btn" id="fr-config-clear-ids" type="button">Gespeicherte Discord-IDs löschen</button><button class="btn" id="fr-config-restart" type="button">App neu starten</button></div></form><div id="fr-config-status" class="fr-config-message" role="status" aria-live="polite"></div><p class="fr-config-note">Nach dem Speichern ist ein Neustart erforderlich. Der Discord-Bot verbindet sich beim nächsten App-Start automatisch. Minecraft meldest du anschließend über „MC Anmeldung“ an.</p><a class="btn" href="/developer">Weitere Entwicklerfunktionen öffnen</a>';pageMap.developer.page.appendChild(devCard);
  const settings=document.createElement('div');settings.className='fr-settings';settings.innerHTML=
  '<div class="fr-setting"><div><label for="fr-theme">Farbschema</label><small>Darstellung dieser App auf diesem PC.</small></div><select id="fr-theme"><option value="dark">Dunkel</option><option value="light">Hell</option><option value="system">Systemstandard</option></select></div>'+
  '<div class="fr-setting"><div><label for="fr-density">Abstand</label><small>Bestimmt, wie kompakt die Bedienoberfläche ist.</small></div><select id="fr-density"><option value="normal">Normal</option><option value="compact">Kompakt</option></select></div>'+
@@ -1938,10 +1939,12 @@ html,body{position:fixed!important;inset:0!important;width:100%!important;height
  const configKeys=['DISCORD_TOKEN','DISCORD_CLIENT_ID','DISCORD_GUILD_ID','MC_HOST','MC_PORT','MC_USERNAME','DISCORD_CHAT_CHANNEL_ID','DISCORD_LOG_CHANNEL_ID','DISCORD_DASHBOARD_CHANNEL_ID','DISCORD_ALLOWED_USER_IDS','DISCORD_ALLOWED_ROLE_IDS','MONEY_TARGET','TPA_PLAYER_NAME','MC_AUTH_FLOW','MC_AUTH_DEVICE'];
  async function loadConfigStatus(){if(!desktopApi){if(configNotice)configNotice.textContent='Diese Zugangsdaten können nur in der installierten FrozenRun-PC-App gespeichert werden.';if(configForm)configForm.querySelectorAll('input,button').forEach(el=>el.disabled=true);return;}try{const status=await desktopApi.getBotConfigStatus();if(!status.available){configNotice.textContent='Windows-Speicherverschlüsselung ist nicht verfügbar. Zugangsdaten werden nicht gespeichert.';configForm.querySelectorAll('input,button').forEach(el=>el.disabled=true);return;}configNotice.textContent=status.configured?'Verschlüsselter Speicher verfügbar · gespeicherte Felder sind markiert.':'Verschlüsselter Speicher verfügbar · noch keine Zugangsdaten gespeichert.';configKeys.forEach(key=>{const input=configForm.elements.namedItem(key);if(!input)return;const saved=!!status.fields[key];input.dataset.saved=saved?'1':'0';input.placeholder=saved?'Gespeichert – leer lassen, um beizubehalten':(input.getAttribute('placeholder')||'Wert eingeben');});}catch(error){configNotice.textContent='Einstellungen konnten nicht geladen werden: '+(error.message||error);}}
  if(configForm){configForm.addEventListener('submit',async event=>{event.preventDefault();if(!desktopApi){configStatus.textContent='Nur in der installierten PC-App verfügbar.';return;}configSave.disabled=true;configStatus.textContent='Verschlüsselte Speicherung läuft …';const values={};configKeys.forEach(key=>{const input=configForm.elements.namedItem(key);if(input&&input.value.trim())values[key]=input.value.trim();});try{const result=await desktopApi.saveBotConfig(values);configStatus.textContent=result.restartRequired?'Zugangsdaten sicher gespeichert. Bitte FrozenRun neu starten, damit Discord und Minecraft die neuen Werte übernehmen.':'Zugangsdaten gespeichert.';await loadConfigStatus();}catch(error){configStatus.textContent='Speichern fehlgeschlagen: '+(error.message||error);}finally{configSave.disabled=false;}});}
+ const clearIdsButton=document.getElementById('fr-config-clear-ids');
+ if(clearIdsButton)clearIdsButton.addEventListener('click',async()=>{if(!desktopApi||!confirm('Alle gespeicherten Discord-IDs und Berechtigungslisten entfernen?'))return;clearIdsButton.disabled=true;try{await desktopApi.saveBotConfig({clearKeys:['DISCORD_CLIENT_ID','DISCORD_GUILD_ID','DISCORD_CHAT_CHANNEL_ID','DISCORD_LOG_CHANNEL_ID','DISCORD_DASHBOARD_CHANNEL_ID','DISCORD_ALLOWED_USER_IDS','DISCORD_ALLOWED_ROLE_IDS']});configStatus.textContent='Gespeicherte Discord-IDs wurden entfernt. Bitte FrozenRun neu starten.';await loadConfigStatus();}catch(error){configStatus.textContent='IDs konnten nicht entfernt werden: '+(error.message||error);}finally{clearIdsButton.disabled=false;}});
  if(configRestart)configRestart.addEventListener('click',async()=>{if(!desktopApi)return;configRestart.disabled=true;configStatus.textContent='FrozenRun wird neu gestartet …';try{await desktopApi.restartApp();}catch(error){configStatus.textContent='Neustart fehlgeschlagen: '+(error.message||error);configRestart.disabled=false;}});
  void loadConfigStatus();
  function activate(id){Object.entries(pageMap).forEach(([key,v])=>{v.page.classList.toggle('active',key===id);v.btn.classList.toggle('active',key===id);});try{localStorage.setItem('frozenrun.lastPage',id)}catch{}}
- let last='overview';try{const saved=localStorage.getItem('frozenrun.lastPage');if(pageMap[saved])last=saved}catch{}activate(last);
+ let last='overview';try{const requested=new URLSearchParams(location.search).get('view');const saved=localStorage.getItem('frozenrun.lastPage');if(pageMap[requested])last=requested;else if(pageMap[saved])last=saved}catch{}activate(last);
  if(command){const commandButton=command.querySelector('#commandSend');if(commandButton)commandButton.textContent='Befehl senden';const commandInput=command.querySelector('#commandInput');if(commandInput){commandInput.placeholder='Minecraft-Befehl eingeben, z. B. /spawn';commandInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();command.querySelector('#commandSend')?.click();}});}}
  if(toast)document.body.appendChild(toast);
 })();
@@ -2281,8 +2284,8 @@ return json(res, 200, publicStatus());
 }
 if (url === "/api/minecraft/command") {
 const body = await readJson(req);
-await sendCommand(body.command);
-return json(res, 200, publicStatus());
+const commandOutput = await sendCommand(body.command);
+return json(res, 200, { ...publicStatus(), commandOutput: commandOutput || "" });
 }
 if (url === "/api/minecraft/pay") {
 const body = await readJson(req);
@@ -2437,6 +2440,14 @@ async function updatePersistentDiscordMessages(createIfMissing = false) {
     discordPersistentSignature = signature;
   } catch (err) {
     discordPersistentSignature = "";
+    const errorCode = Number(err?.code || err?.rawError?.code || 0);
+    if (errorCode === 10008 || /Unknown Message/i.test(err?.message || "")) {
+      discordDashboardMessage = null;
+      discordUptimeMessage = null;
+      addEvent("Eine gespeicherte Discord-Dashboard-Nachricht wurde gelöscht. FrozenRun erstellt sie beim nächsten Synchronisieren neu.", "warning");
+      setTimeout(() => { void updatePersistentDiscordMessages(true); }, 1500).unref?.();
+      return;
+    }
     addEvent("Discord-Dashboard konnte nicht aktualisiert werden: " + (err?.message || err), "error");
   }
 }
@@ -2481,6 +2492,7 @@ async function handleDiscordInteraction(interaction) {
       return;
     }
     try {
+      await interaction.deferUpdate();
       switch (interaction.customId) {
         case "fr_dashboard_toggle_bot":
           if (mcOnline || connecting) minecraftStoppen();
@@ -2494,7 +2506,7 @@ async function handleDiscordInteraction(interaction) {
           break;
         default: return;
       }
-      await interaction.update({ embeds: [buildDiscordDashboardEmbed()], components: buildDiscordDashboardComponents(), allowedMentions: { parse: [] } });
+      await interaction.message.edit({ embeds: [buildDiscordDashboardEmbed()], components: buildDiscordDashboardComponents(), allowedMentions: { parse: [] } });
     } catch (err) {
       const message = String(err?.message || err).slice(0, 1000);
       if (interaction.deferred || interaction.replied) await interaction.followUp({ content: "Aktion fehlgeschlagen: " + message, ephemeral: true }).catch(() => {});
@@ -2514,11 +2526,11 @@ async function handleDiscordInteraction(interaction) {
       await interaction.reply({ content: "Bitte trage die Dashboard-Kanal-ID im FrozenRun-Entwicklermodus ein.", ephemeral: true });
       return;
     }
+    await interaction.deferReply({ ephemeral: true });
     await updatePersistentDiscordMessages(true);
     const target = command === "uptime" ? discordUptimeMessage : discordDashboardMessage;
-    await interaction.reply({
-      content: target ? `Die Discord-${command === "uptime" ? "Uptime-Anzeige" : "Control-Center-Nachricht"} wurde aktualisiert: ${target.url}` : "Die Discord-Nachricht konnte nicht erstellt werden. Prüfe die Bot-Rechte im Dashboard-Kanal.",
-      ephemeral: true,
+    await interaction.editReply({
+      content: target ? `Die Discord-${command === "uptime" ? "Uptime-Anzeige" : "Control-Center-Nachricht"} wurde aktualisiert: ${target.url}` : "Die Discord-Nachricht konnte nicht erstellt werden. Prüfe die Bot-Rechte im Dashboard.",
       allowedMentions: { parse: [] }
     });
     return;
@@ -2528,36 +2540,38 @@ async function handleDiscordInteraction(interaction) {
     return;
   }
   try {
+    await interaction.deferReply({ ephemeral: true });
     if (command === "bot-status") {
-      await interaction.reply({ content: discordStatusText(), ephemeral: true });
+      await interaction.editReply({ content: discordStatusText() });
     } else if (command === "bot-start") {
       minecraftStarten();
-      await interaction.reply({ content: "Minecraft-Bot wird gestartet.\n" + discordStatusText(), ephemeral: true });
+      await interaction.editReply({ content: "Minecraft-Bot wird gestartet.\n" + discordStatusText(), ephemeral: true });
     } else if (command === "bot-stop") {
       minecraftStoppen();
-      await interaction.reply({ content: "Minecraft-Bot wurde gestoppt.", ephemeral: true });
+      await interaction.editReply({ content: "Minecraft-Bot wurde gestoppt.", ephemeral: true });
     } else if (command === "bot-reconnect") {
       minecraftNeuVerbinden();
-      await interaction.reply({ content: "Neuverbindung wurde gestartet.", ephemeral: true });
+      await interaction.editReply({ content: "Neuverbindung wurde gestartet.", ephemeral: true });
     } else if (command === "bot-home") {
       await homeAfk();
-      await interaction.reply({ content: "/home afk wurde ausgeführt.", ephemeral: true });
+      await interaction.editReply({ content: "/home afk wurde ausgeführt.", ephemeral: true });
     } else if (command === "bot-run") {
       laufenStarten();
-      await interaction.reply({ content: "Laufen wurde gestartet.", ephemeral: true });
+      await interaction.editReply({ content: "Laufen wurde gestartet.", ephemeral: true });
     } else if (command === "bot-stoprun") {
       laufenStoppen();
-      await interaction.reply({ content: "Laufen wurde gestoppt.", ephemeral: true });
+      await interaction.editReply({ content: "Laufen wurde gestoppt.", ephemeral: true });
     } else if (command === "mc-command") {
       const text = interaction.options.getString("befehl", true);
       const output = await sendCommand(text);
-      await interaction.reply({ content: `Befehl ausgeführt.${output ? "\n" + String(output).slice(0, 1200) : ""}`, ephemeral: true });
+      await interaction.editReply({ content: `Befehl ausgeführt.${output ? "\n" + String(output).slice(0, 1200) : ""}`, ephemeral: true });
     }
   } catch (err) {
     const message = err?.message || String(err);
     await sendDiscordLog(`Discord-Befehl /${command}: ${message}`, "error");
     const response = { content: `Fehler: ${message.slice(0, 1500)}`, ephemeral: true };
-    if (interaction.replied || interaction.deferred) await interaction.followUp(response).catch(() => {});
+    if (interaction.deferred) await interaction.editReply(response).catch(() => {});
+    else if (interaction.replied) await interaction.followUp(response).catch(() => {});
     else await interaction.reply(response).catch(() => {});
   }
 }
