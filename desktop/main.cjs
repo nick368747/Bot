@@ -22,7 +22,7 @@ const VIEW_WINDOW_ROUTES = Object.freeze({ overview:{title:"Übersicht",path:"/?
 let desktopSettings = { closeToTray: true, startWithWindows: false, manualUpdateInstall: true };
 const desktopSettingsFile = () => path.join(app.getPath("userData"), "desktop-settings.json");
 const botConfigFile = () => path.join(app.getPath("userData"), "bot-config.enc");
-const BOT_CONFIG_KEYS = ["MC_HOST","MC_PORT","MC_USERNAME","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
+const BOT_CONFIG_KEYS = ["MC_HOST","MC_PORT","MC_USERNAME","MC_AUTH_PROFILE","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
 function readBotConfig() {
   try {
     if (!safeStorage.isEncryptionAvailable()) return {};
