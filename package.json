@@ -1,6 +1,6 @@
 {
   "name": "frozenrun-desktop",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "private": true,
   "description": "FrozenRun Windows Desktop App",
   "main": "desktop/main.cjs",
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js && node --check desktop/main.cjs && node --check desktop/preload.cjs && node tests/dashboard-script.cjs && node tests/serial-queue.cjs",
+    "check": "node --check index.js && node --check desktop/main.cjs && node --check desktop/preload.cjs && node tests/config-validation.cjs && node tests/dashboard-script.cjs && node tests/serial-queue.cjs",
     "smoke": "node tests/smoke.cjs",
     "desktop": "electron .",
     "dist:win": "electron-builder --win nsis --publish never",

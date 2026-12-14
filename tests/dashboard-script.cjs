@@ -13,9 +13,9 @@ for (const route of ['/terminal', '/chat', '/developer']) {
 }
 for (const [file, required] of [
   ["desktop/ui/index.html", ["/terminal", "/developer", "settingsNav"]],
-  ["desktop/ui/chat.html", ["lastChatSignature", "nearBottom", "/terminal", "/developer"]],
+  ["desktop/ui/chat.html", ["lastChatSignature", "nearBottom", "/terminal", "/developer", "Nachricht senden", "Minecraft-Befehl gesendet"]],
   ["desktop/ui/developer.html", ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "MC_HOST", "saveBotConfig", "/terminal"]],
-  ["desktop/ui/terminal.html", ["LIVE BOT-KONSOLE", "/api/minecraft/command", "/api/minecraft/start", "/api/minecraft/stop", "/api/status"]]
+  ["desktop/ui/terminal.html", ["LIVE BOT-KONSOLE", "/api/minecraft/command", "/api/minecraft/start", "/api/minecraft/stop", "/api/status", "command", "success"]]
 ]) {
   const html = read(file);
   if (file === "desktop/ui/index.html" && /guestMode|guest-banner|guestBanner|\/api\/guest/.test(html)) {
@@ -36,7 +36,16 @@ for (const key of ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_GUILD_ID", "MC
   if (!allowlist[1].includes('"' + key + '"')) throw new Error("Encrypted config key missing: " + key);
 }
 const preload = read("desktop/preload.cjs");
-for (const api of ["getBotConfigStatus", "saveBotConfig", "restartApp"]) {
+for (const api of ["openView", "getBotConfigStatus", "saveBotConfig", "restartApp"]) {
   if (!preload.includes(api)) throw new Error("Secure preload API missing: " + api);
 }
-console.log("FrozenRun desktop routes, secure config bridge, and all desktop UI scripts valid.");
+const mainProcess = read("desktop/main.cjs");
+if (!mainProcess.includes("validateBotConfigInput") || !mainProcess.includes("clearKeys")) throw new Error("Main process must validate and clear configuration fields");
+if (!mainProcess.includes("VIEW_WINDOW_ROUTES") || !mainProcess.includes("frozenrun:window:open")) throw new Error("Sidebar sections must have independent native windows");
+if (!server.includes("commandOutput: commandOutput")) throw new Error("Minecraft command output must be returned to the console API");
+const dashboardScript = read("index.js");
+if (!dashboardScript.includes("deferReply({ ephemeral: true })") || !dashboardScript.includes("deferUpdate()")) throw new Error("Long-running Discord interactions must be acknowledged first");
+const packageJson = JSON.parse(read("package.json"));
+if (packageJson.version !== "3.1.2") throw new Error("Updater package version must advance to 3.1.2");
+if (packageJson.build.publish?.[0]?.provider !== "github" || !packageJson.build.publish?.[0]?.repo) throw new Error("GitHub update provider configuration missing");
+console.log("FrozenRun desktop navigation, config validation, command output, Discord acknowledgements and updater configuration valid.");
