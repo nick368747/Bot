@@ -7,17 +7,22 @@ const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
+const { validateBotConfigInput } = require("../lib/config-validation.cjs");
 
 let mainWindow;
 let tray;
 let quitting = false;
 let port;
 let updateCheckTimer;
+let updateCheckPromise = null;
 let updateDownloaded = false;
+let currentUpdateStatus = { status: "idle" };
+const viewWindows = new Map();
+const VIEW_WINDOW_ROUTES = Object.freeze({ overview:{title:"Übersicht",path:"/?view=overview"}, control:{title:"Steuerung",path:"/?view=control"}, chat:{title:"Minecraft-Chat",path:"/chat"}, tools:{title:"Werkzeuge",path:"/?view=tools"}, events:{title:"Protokolle",path:"/?view=events"}, discord:{title:"Discord",path:"/?view=discord"}, terminal:{title:"Bot-Terminal",path:"/terminal"}, settings:{title:"Einstellungen",path:"/?view=settings"}, developer:{title:"Entwicklermodus",path:"/developer"} });
 let desktopSettings = { closeToTray: true, startWithWindows: false, manualUpdateInstall: true };
 const desktopSettingsFile = () => path.join(app.getPath("userData"), "desktop-settings.json");
 const botConfigFile = () => path.join(app.getPath("userData"), "bot-config.enc");
-const BOT_CONFIG_KEYS = ["MC_HOST","MC_PORT","MC_USERNAME","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
+const BOT_CONFIG_KEYS = ["MC_HOST","MC_PORT","MC_USERNAME","MC_AUTH_PROFILE","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
 function readBotConfig() {
   try {
     if (!safeStorage.isEncryptionAvailable()) return {};
@@ -40,12 +45,23 @@ function loadDesktopSettings() {
 }
 function isTrustedIpc(event) {
   try {
-    return event.sender === mainWindow?.webContents &&
-      new URL(event.senderFrame?.url || "").origin === localOrigin();
+    const senderWindow = BrowserWindow.fromWebContents(event.sender);
+    return Boolean(senderWindow && !senderWindow.isDestroyed() && event.senderFrame === event.sender.mainFrame && new URL(event.senderFrame?.url || "").origin === localOrigin());
   } catch { return false; }
 }
 function sendUpdateStatus(status, detail = {}) {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("frozenrun:update-status", { status, ...detail });
+  const payload = { status, ...detail };
+  currentUpdateStatus = payload;
+  for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send("frozenrun:update-status", payload);
+}
+function checkForUpdatesOnce() {
+  if (updateCheckPromise) return updateCheckPromise;
+  updateCheckPromise = autoUpdater.checkForUpdates().catch(error => {
+    sendUpdateStatus("error", { message: error.message || "Updateprüfung fehlgeschlagen." });
+    console.error("FrozenRun-Updateprüfung fehlgeschlagen:", error.message);
+    throw error;
+  }).finally(() => { updateCheckPromise = null; });
+  return updateCheckPromise;
 }
 const password = crypto.randomBytes(32).toString("base64url");
 const localOrigin = () => `http://127.0.0.1:${port}`;
@@ -91,6 +107,20 @@ function requestLogin() {
   });
 }
 
+function createViewWindow(view) {
+  const config = VIEW_WINDOW_ROUTES[view];
+  if (!config) throw new Error("Unbekannter FrozenRun-Bereich.");
+  const existing = viewWindows.get(view);
+  if (existing && !existing.isDestroyed()) { existing.show(); existing.focus(); return existing; }
+  const window = new BrowserWindow({ width:1280, height:820, minWidth:920, minHeight:620, show:false, backgroundColor:"#080d18", title:"FrozenRun · " + config.title, webPreferences:{ preload:path.join(__dirname,"preload.cjs"), contextIsolation:true, nodeIntegration:false, sandbox:true, webviewTag:false } });
+  viewWindows.set(view, window);
+  window.webContents.on("will-navigate", (event,target) => { try { if (new URL(target).origin !== localOrigin()) event.preventDefault(); } catch { event.preventDefault(); } });
+  window.webContents.setWindowOpenHandler(({url}) => { try { const target=new URL(url); if (target.protocol==="https:" && !target.username && !target.password) void shell.openExternal(target.toString()); } catch {} return {action:"deny"}; });
+  window.once("ready-to-show", () => { if (!window.isDestroyed()) window.show(); });
+  window.on("closed", () => { if (viewWindows.get(view) === window) viewWindows.delete(view); });
+  window.loadURL(localOrigin()+config.path).catch(error => { console.error("FrozenRun-Fenster konnte nicht geladen werden:",error.message); if (!window.isDestroyed()) window.close(); });
+  return window;
+}
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -172,7 +202,7 @@ function startAutoUpdates() {
   autoUpdater.logger = console;
 
   autoUpdater.on("checking-for-update", () => sendUpdateStatus("checking"));
-  autoUpdater.on("update-available", info => sendUpdateStatus("available", { version: info.version }));
+  autoUpdater.on("update-available", info => { updateDownloaded = false; sendUpdateStatus("available", { version: info.version }); });
   autoUpdater.on("update-not-available", info => sendUpdateStatus("current", { version: info.version }));
   autoUpdater.on("download-progress", progress => sendUpdateStatus("downloading", { percent: Math.round(progress.percent || 0) }));
   autoUpdater.on("update-downloaded", info => {
@@ -193,15 +223,11 @@ function startAutoUpdates() {
     console.error("FrozenRun-Aktualisierung:", error.message);
   });
 
-  const checkForUpdates = () => {
-    autoUpdater.checkForUpdates().catch(error => {
-      console.error("FrozenRun-Updateprüfung fehlgeschlagen:", error.message);
-    });
-  };
-
-  // Erst nach dem Start prüfen; danach regelmäßig, ohne den Bot-Betrieb zu unterbrechen.
+  const checkForUpdates = () => { void checkForUpdatesOnce().catch(() => {}); };
+  // Single-flight: manuelle und zeitgesteuerte Checks starten keinen doppelten Download.
   setTimeout(checkForUpdates, 15000);
   updateCheckTimer = setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
+  updateCheckTimer.unref?.();
 }
 
 function createTray() {
@@ -235,6 +261,8 @@ app.whenReady().then(async () => {
     desktopSettings = loadDesktopSettings();
     applyBotConfig();
     app.setLoginItemSettings({ openAtLogin: desktopSettings.startWithWindows });
+    ipcMain.handle("frozenrun:window:open", (event, view) => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); const key=String(view||""); if (!Object.prototype.hasOwnProperty.call(VIEW_WINDOW_ROUTES,key)) throw new Error("Dieser App-Bereich ist nicht verfügbar."); createViewWindow(key); return {ok:true,view:key}; });
+    ipcMain.handle("frozenrun:update:status", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { ...currentUpdateStatus }; });
     ipcMain.handle("frozenrun:settings:get", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { ...desktopSettings }; });
     ipcMain.handle("frozenrun:settings:save", (event, value) => {
       if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
@@ -262,12 +290,12 @@ app.whenReady().then(async () => {
     ipcMain.handle("frozenrun:bot-config:save", (event, value) => {
       if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
       if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows-Verschlüsselung ist nicht verfügbar; Zugangsdaten wurden nicht gespeichert.");
+      const sanitized = validateBotConfigInput(value, BOT_CONFIG_KEYS);
+      const clearKeys = Array.isArray(value?.clearKeys) ? [...new Set(value.clearKeys)] : [];
+      for (const key of clearKeys) if (!BOT_CONFIG_KEYS.includes(key)) throw new Error("Unbekanntes Feld zum Löschen: " + key);
       const next = readBotConfig();
-      for (const key of BOT_CONFIG_KEYS) {
-        const raw = value?.[key];
-        if (typeof raw === "string" && raw.trim()) next[key] = raw.trim().slice(0, key === "DISCORD_TOKEN" ? 256 : 200);
-      }
-      if (next.MC_PORT && (!/^[0-9]+$/.test(next.MC_PORT) || Number(next.MC_PORT) < 1 || Number(next.MC_PORT) > 65535)) throw new Error("Minecraft-Port muss zwischen 1 und 65535 liegen.");
+      for (const key of clearKeys) delete next[key];
+      for (const [key, raw] of Object.entries(sanitized)) next[key] = raw;
       fs.mkdirSync(path.dirname(botConfigFile()), { recursive: true });
       fs.writeFileSync(botConfigFile(), safeStorage.encryptString(JSON.stringify(next)), { mode: 0o600 });
       return { ok: true, restartRequired: true };
@@ -275,7 +303,7 @@ app.whenReady().then(async () => {
     ipcMain.handle("frozenrun:update:check", async event => {
       if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
       if (!app.isPackaged || process.platform !== "win32") throw new Error("Updates sind nur in der installierten Windows-Version verfügbar.");
-      const result = await autoUpdater.checkForUpdates();
+      const result = await checkForUpdatesOnce();
       return { ok: true, version: result?.updateInfo?.version || null };
     });
     ipcMain.handle("frozenrun:update:install", event => {
