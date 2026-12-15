@@ -17,7 +17,7 @@ main{min-width:0}.eyebrow{font-size:10px;letter-spacing:.2em;color:#a8baff;font-
 <section class="card"><h2>Minecraft-Verbindung</h2>
 <div class="field"><label for="MC_HOST">Server-Adresse</label><input id="MC_HOST" placeholder="z. B. blockbande.de"></div>
 <div class="field"><label for="MC_PORT">Server-Port</label><input id="MC_PORT" inputmode="numeric" placeholder="19132"></div>
-<div class="field"><label for="MC_USERNAME">Bot-Spielername</label><input id="MC_USERNAME" placeholder="Minecraft-Spielername"></div>
+<div class="field"><label for="MC_USERNAME">Bot-Spielername / Gamertag</label><input id="MC_USERNAME" placeholder="Minecraft-Spielername"></div><div class="field"><label for="MC_AUTH_PROFILE">Microsoft-Konto-Profil</label><input id="MC_AUTH_PROFILE" autocomplete="off" placeholder="z. B. hauptkonto oder zweitkonto"></div><p class="hint">Jedes Microsoft-Konto braucht eine eigene, dauerhaft gleiche Profilkennung. Für ein anderes Konto hier eine neue Kennung eintragen, speichern und FrozenRun neu starten. Danach „MC Anmeldung“ starten und bei Microsoft „Anderes Konto verwenden“ wählen. Das Profil trennt nur den Token-Cache; gleichzeitig aktive Minecraft-Konten werden nicht unterstützt.</p>
 </section>
 <section class="card"><h2>Discord-Bot</h2>
 <div class="field"><label for="DISCORD_TOKEN">Bot-Token</label><input id="DISCORD_TOKEN" type="password" autocomplete="new-password" placeholder="Token einfügen · bleibt verborgen"></div>
@@ -38,7 +38,7 @@ main{min-width:0}.eyebrow{font-size:10px;letter-spacing:.2em;color:#a8baff;font-
 </main></div>
 <script>
 const $=id=>document.getElementById(id);
-const keys=["MC_HOST","MC_PORT","MC_USERNAME","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
+const keys=["MC_HOST","MC_PORT","MC_USERNAME","MC_AUTH_PROFILE","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
 function toast(v,bad=false){$("toast").textContent=v;$("toast").style.color=bad?"#ff718b":"#48d6a1"}
 const discordIdKeys=["DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID"];
 const discordListKeys=["DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS"];
