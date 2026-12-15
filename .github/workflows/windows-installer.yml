@@ -46,6 +46,18 @@ jobs:
       - name: Build and publish release for automatic updates
         if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && inputs.publish_release == true)
         run: npm run dist:win:publish
+      - name: Ensure installer and update metadata are attached to the release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && inputs.publish_release == true)
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $installer = "dist/FrozenRun-Setup-$version.exe"
+          $blockmap = "$installer.blockmap"
+          $metadata = "dist/latest.yml"
+          foreach ($file in @($installer, $blockmap, $metadata)) {
+            if (-not (Test-Path $file)) { throw "Required release file is missing: $file" }
+          }
+          gh release upload "v$version" $installer $blockmap $metadata --clobber
       - name: Generate SHA-256 checksums
         shell: pwsh
         run: Get-ChildItem dist/*.exe | ForEach-Object { $hash = Get-FileHash $_.FullName -Algorithm SHA256; "$($hash.Hash)  $($_.Name)" | Out-File -FilePath dist/SHA256SUMS.txt -Append -Encoding ascii }
