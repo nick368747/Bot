@@ -12,7 +12,7 @@ for (const route of ['/terminal', '/chat', '/developer']) {
   if (!server.includes('url === "' + route + '"')) throw new Error("Missing desktop route: " + route);
 }
 for (const [file, required] of [
-  ["desktop/ui/index.html", ["/terminal", "/developer", "settingsNav"]],
+  ["desktop/ui/index.html", ["/terminal", "/developer", "settingsNav", "eventSearch", "eventTypeFilter", "applyEventFilters", "metricsPollTimer", "startMetricsPolling"]],
   ["desktop/ui/chat.html", ["lastChatSignature", "nearBottom", "/terminal", "/developer", "Nachricht senden", "Minecraft-Befehl gesendet"]],
   ["desktop/ui/developer.html", ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "MC_HOST", "MC_AUTH_PROFILE", "Anderes Konto verwenden", "saveBotConfig", "/terminal"]],
   ["desktop/ui/terminal.html", ["LIVE BOT-KONSOLE", "/api/minecraft/command", "/api/minecraft/start", "/api/minecraft/stop", "/api/status", "command", "success"]]
