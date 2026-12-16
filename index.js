@@ -553,10 +553,28 @@ function requireRemoteToken(req, res) {
   const authorization = String(req.headers.authorization || "");
   const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!constantTimeEqual(supplied, REMOTE_API_TOKEN)) {
-    json(res, 401, { ok: false, error: "Ungültiger Fernzugriffsschlüssel." });
+    if (loginRateLimited(req)) {
+      json(res, 429, { ok: false, error: "Zu viele Fernzugriffsversuche. Warte eine Minute." });
+    } else {
+      json(res, 401, { ok: false, error: "Ungültiger Fernzugriffsschlüssel." });
+    }
     return false;
   }
   return true;
+}
+function remotePublicStatus() {
+  const status = publicStatus();
+  // Microsoft device codes and verification URLs must never leave the desktop UI.
+  status.auth = status.auth ? {
+    status: status.auth.status || "unknown",
+    method: status.auth.method || "Microsoft / Xbox",
+    verifiedAt: status.auth.verifiedAt || null,
+    expiresIn: status.auth.expiresIn || null,
+    receivedAt: status.auth.receivedAt || null
+  } : null;
+  // The local auth event contains the one-time Microsoft device code.
+  status.events = status.events.filter(event => event.type !== "auth");
+  return status;
 }
 function publicStatus() {
 return {
@@ -2097,7 +2115,7 @@ return json(res, 404, { ok: false, error: "FrozenRun 4.0 Dashboard-Datei fehlt."
 // Native Android API: getrennte Bearer-Authentifizierung, ausschließlich über HTTPS.
 if (url.startsWith("/api/remote/")) {
   if (!requireRemoteToken(req, res)) return;
-  if (req.method === "GET" && url === "/api/remote/status") return json(res, 200, publicStatus());
+  if (req.method === "GET" && url === "/api/remote/status") return json(res, 200, remotePublicStatus());
   if (req.method === "GET" && url === "/api/remote/metrics") {
     const memory = process.memoryUsage();
     const totalMemory = os.totalmem();
@@ -2128,7 +2146,7 @@ if (url.startsWith("/api/remote/")) {
       if (message.length > 256) return json(res, 400, { ok: false, error: "Nachricht ist zu lang (max. 256 Zeichen)." });
       await sendChatMessage(message);
     } else return json(res, 404, { ok: false, error: "Nicht gefunden." });
-    return json(res, 200, publicStatus());
+    return json(res, 200, remotePublicStatus());
   } catch (err) {
     return json(res, 400, { ok: false, error: err?.message || "Aktion fehlgeschlagen." });
   }
