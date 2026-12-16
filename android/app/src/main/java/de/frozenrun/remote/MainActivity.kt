@@ -263,9 +263,9 @@ class MainActivity : Activity() {
                             break
                         }
                     }
-                    val updateApkUrl = apkUrl
+                    val updateApkUrl = apkUrl.orEmpty()
                     runOnUiThread {
-                        if (updateApkUrl == null) {
+                        if (updateApkUrl.isBlank()) {
                             AlertDialog.Builder(this)
                                 .setTitle("Update $latest verfügbar")
                                 .setMessage("Für diese Version ist noch keine Android-APK am GitHub-Release angehängt.")
