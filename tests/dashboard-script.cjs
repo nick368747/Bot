@@ -51,8 +51,13 @@ if (!chatUi.includes('const command = value.startsWith("/") ? value : "/" + valu
 if (!chatUi.includes('let lastChatSignature = null;')) {
   throw new Error("Chat must render the empty state on first load");
 }
-if (chatUi.indexOf('if (command.length > 256)') > chatUi.indexOf('busy = true;')) {
+const lengthGuardIndex = chatUi.indexOf('if (command.length > 256)');
+const busyLockIndex = chatUi.indexOf('busy = true;');
+if (lengthGuardIndex < 0 || busyLockIndex < 0 || lengthGuardIndex > busyLockIndex) {
   throw new Error("Invalid chat commands must be rejected before locking the send controls");
+}
+if (!server.includes('if (message.startsWith("/")) await sendCommand(message);')) {
+  throw new Error("Server must route slash-prefixed chat input through the Minecraft command handler");
 }
 
 console.log("FrozenRun desktop routes, secure config bridge, and all desktop UI scripts valid.");
