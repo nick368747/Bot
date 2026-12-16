@@ -1,12 +1,14 @@
 package de.frozenrun.remote
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Typeface
+import androidx.core.content.FileProvider
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -224,14 +226,87 @@ class MainActivity : Activity() {
                 http.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("GitHub-Updateprüfung fehlgeschlagen (HTTP ${response.code}).")
                     val release = JSONObject(response.body?.string().orEmpty())
-                    val version = release.optString("tag_name", "unbekannt")
-                    val url = release.optString("html_url", "https://github.com/nick368747/Bot/releases")
+                    val latest = release.optString("tag_name", "").removePrefix("v")
+                    val releaseUrl = release.optString("html_url", "https://github.com/nick368747/Bot/releases")
+                    val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0"
+                    if (latest.isBlank() || compareVersions(latest, current) <= 0) {
+                        runOnUiThread { Toast.makeText(this, "FrozenRun Remote ist aktuell (Version $current).", Toast.LENGTH_LONG).show() }
+                        return@execute
+                    }
+                    val assets = release.optJSONArray("assets") ?: org.json.JSONArray()
+                    var apkUrl: String? = null
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(i) ?: continue
+                        val name = asset.optString("name")
+                        val url = asset.optString("browser_download_url")
+                        if (name.endsWith(".apk", ignoreCase = true) && url.startsWith("https://github.com/")) {
+                            apkUrl = url
+                            break
+                        }
+                    }
                     runOnUiThread {
-                        Toast.makeText(this, "Neueste veröffentlichte FrozenRun-Version: $version. Release-Seite wird geöffnet.", Toast.LENGTH_LONG).show()
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        if (apkUrl == null) {
+                            AlertDialog.Builder(this)
+                                .setTitle("Update $latest verfügbar")
+                                .setMessage("Für diese Version ist noch keine Android-APK am GitHub-Release angehängt.")
+                                .setPositiveButton("Release ansehen") { _, _ -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(releaseUrl))) }
+                                .setNegativeButton("Später", null).show()
+                        } else {
+                            AlertDialog.Builder(this)
+                                .setTitle("Update $latest verfügbar")
+                                .setMessage("Die neue APK wird heruntergeladen. Die Installation musst du anschließend in Android bestätigen.")
+                                .setPositiveButton("Herunterladen") { _, _ -> downloadAndInstall(apkUrl) }
+                                .setNegativeButton("Abbrechen", null).show()
+                        }
                     }
                 }
             } catch (e: Exception) { runOnUiThread { statusView.text = "Updateprüfung: ${e.message}" } }
+        }
+    }
+
+    private fun compareVersions(left: String, right: String): Int {
+        val a = left.split(".", "-", "+").map { it.toIntOrNull() ?: 0 }
+        val b = right.split(".", "-", "+").map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x.compareTo(y)
+        }
+        return 0
+    }
+
+    private fun downloadAndInstall(url: String) {
+        if (!url.startsWith("https://github.com/")) {
+            statusView.text = "Updatequelle nicht zulässig."
+            return
+        }
+        statusView.text = "Update wird heruntergeladen …"
+        executor.execute {
+            try {
+                val request = Request.Builder().url(url).header("Accept", "application/octet-stream").build()
+                http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("APK-Download fehlgeschlagen (HTTP ${response.code}).")
+                    val body = response.body ?: throw IOException("Leere APK-Datei.")
+                    val length = body.contentLength()
+                    if (length > 100L * 1024L * 1024L) throw IOException("APK ist größer als 100 MB.")
+                    val directory = java.io.File(cacheDir, "updates")
+                    if (!directory.exists() && !directory.mkdirs()) throw IOException("Update-Ordner konnte nicht erstellt werden.")
+                    val apk = java.io.File(directory, "frozenrun-remote-update.apk")
+                    body.byteStream().use { input ->
+                        java.io.FileOutputStream(apk).use { output -> input.copyTo(output) }
+                    }
+                    if (apk.length() < 1024) throw IOException("Die heruntergeladene APK ist ungültig.")
+                    val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+                    runOnUiThread {
+                        statusView.text = "Download abgeschlossen. Android-Installation wird geöffnet …"
+                        val install = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(install)
+                    }
+                }
+            } catch (e: Exception) { runOnUiThread { statusView.text = "Update fehlgeschlagen: ${e.message}" } }
         }
     }
 
