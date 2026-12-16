@@ -483,14 +483,13 @@ $("commandForm").addEventListener("submit", async event => {
   if (busy) return;
   const value = $("command").value.trim();
   if (!value) return;
-  if (value.length > 256) { toast("Eingabe ist zu lang (max. 256 Zeichen)."); return; }
+  const command = value.startsWith("/") ? value : "/" + value;
+  if (command.length > 256) { toast("Befehl ist zu lang (max. 256 Zeichen)."); return; }
 
   busy = true;
   $("send").disabled = true;
   $("command").disabled = true;
   $("send").textContent = "Wird gesendet…";
-  const command = value.startsWith("/") ? value : "/" + value;
-  if (command.length > 256) { toast("Befehl ist zu lang (max. 256 Zeichen)."); return; }
   try {
     await api("/api/minecraft/chat", { message: command });
     $("command").value = "";
