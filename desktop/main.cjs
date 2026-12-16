@@ -248,10 +248,15 @@ app.whenReady().then(async () => {
 
     desktopSettings = loadDesktopSettings();
     applyBotConfig();
-    process.env.REMOTE_API_TOKEN = loadOrCreateRemoteAccessToken();
+    try {
+      process.env.REMOTE_API_TOKEN = loadOrCreateRemoteAccessToken();
+    } catch (remoteError) {
+      process.env.REMOTE_API_TOKEN = "";
+      console.error("Android-Fernzugriff deaktiviert:", remoteError?.message || remoteError);
+    }
     app.setLoginItemSettings({ openAtLogin: desktopSettings.startWithWindows });
     ipcMain.handle("frozenrun:remote-access:get-info", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { token: process.env.REMOTE_API_TOKEN || "", port }; });
-    ipcMain.handle("frozenrun:remote-access:rotate-token", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); const token = crypto.randomBytes(32).toString("base64url"); fs.writeFileSync(remoteAccessTokenFile(), safeStorage.encryptString(token), { mode: 0o600 }); app.relaunch(); app.exit(0); return { ok: true }; });
+    ipcMain.handle("frozenrun:remote-access:rotate-token", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows-Verschlüsselung ist nicht verfügbar."); const token = crypto.randomBytes(32).toString("base64url"); fs.writeFileSync(remoteAccessTokenFile(), safeStorage.encryptString(token), { mode: 0o600 }); app.relaunch(); app.exit(0); return { ok: true }; });
     ipcMain.handle("frozenrun:settings:get", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { ...desktopSettings }; });
     ipcMain.handle("frozenrun:settings:save", (event, value) => {
       if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
