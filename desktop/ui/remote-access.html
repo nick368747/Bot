@@ -14,7 +14,7 @@ button,a{display:inline-block;margin:12px 8px 0 0;padding:11px 15px;border:0;bor
 </style></head>
 <body><main>
 <h1>Android-Fernzugriff</h1>
-<p>Dieser zufällig erzeugte Schlüssel erlaubt deiner Android-App, FrozenRun zu überwachen und zu steuern. Er wird verschlüsselt auf diesem Windows-PC gespeichert und bleibt bei Neustarts gleich.</p>
+<p>Dieser zufällig erzeugte Schlüssel erlaubt deiner Android-App, FrozenRun zu überwachen und zu steuern. Er wird verschlüsselt auf diesem Windows-PC gespeichert und bleibt bei Neustarts gleich.</p><p>Lokales Tunnelziel: <code id="target">wird geladen …</code></p><p class="muted">Cloudflare Tunnel starten (cloudflared muss installiert sein):</p><div class="key" id="command">wird geladen …</div>
 <div id="key" class="key">Schlüssel wird sicher geladen …</div>
 <button id="copy" type="button" disabled>Schlüssel kopieren</button>
 <a href="/">Zurück zum Dashboard</a>
@@ -30,7 +30,7 @@ button,a{display:inline-block;margin:12px 8px 0 0;padding:11px 15px;border:0;bor
 </main>
 <script>
 (async()=>{
- const key=document.getElementById("key"),copy=document.getElementById("copy"),status=document.getElementById("status");
+ const key=document.getElementById("key"),copy=document.getElementById("copy"),status=document.getElementById("status"),target=document.getElementById("target"),command=document.getElementById("command");
  try{
   if(!window.frozenRunDesktop?.getRemoteAccessToken)throw new Error("Diese Seite muss in der installierten FrozenRun-Desktop-App geöffnet werden.");
   const token=await window.frozenRunDesktop.getRemoteAccessToken();
