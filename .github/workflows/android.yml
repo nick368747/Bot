@@ -4,6 +4,10 @@ on:
     branches: [feature/android-remote-app]
     paths:
       - "android/**"
+      - "index.js"
+      - "desktop/**"
+      - "tests/**"
+      - "package.json"
       - ".github/workflows/android.yml"
   pull_request:
     branches: [main]
