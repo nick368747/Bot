@@ -72,6 +72,7 @@ if (!desktopMain.includes("loadOrCreateRemoteAccessToken") || !desktopMain.inclu
   throw new Error("Android remote key must be persisted with OS-backed encryption");
 }
 if (!preload.includes("getRemoteAccessInfo")) throw new Error("Desktop remote pairing info bridge missing");
+if (!preload.includes("rotateRemoteAccessToken") || !desktopMain.includes("remote-access:rotate-token")) throw new Error("Remote access key rotation is not wired");
 if (!read("desktop/ui/remote-access.html").includes("getRemoteAccessInfo")) {
   throw new Error("Desktop remote access setup page missing");
 }
