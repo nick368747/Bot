@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         content.addView(button("Minecraft starten") { postAction("start") })
         content.addView(button("Minecraft stoppen") { postAction("stop") })
         content.addView(button("Neu verbinden") { postAction("reconnect") })
-        content.addView(label("Minecraft-Befehl / Nachricht"))
+        content.addView(label("Minecraft-Befehl ( / wird automatisch ergänzt )"))
         chatInput = field("z. B. /spawn")
         content.addView(chatInput)
         content.addView(button("Senden") { sendChat() })
@@ -229,7 +229,8 @@ class MainActivity : Activity() {
     private fun sendChat() {
         val message = chatInput.text.toString().trim()
         if (message.isBlank()) { statusView.text = "Bitte einen Befehl eingeben."; return }
-        runApi("/api/remote/chat", "POST", JSONObject().put("message", message)) {
+        val command = if (message.startsWith("/")) message else "/$message"
+        runApi("/api/remote/chat", "POST", JSONObject().put("message", command)) {
             chatInput.text.clear()
             statusView.text = "Nachricht/Befehl gesendet."
             refreshStatus()
