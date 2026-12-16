@@ -1,0 +1,243 @@
+package de.frozenrun.remote
+
+import android.app.Activity
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.content.Intent
+import android.net.Uri
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class MainActivity : Activity() {
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
+    private val executor = Executors.newSingleThreadExecutor()
+    private val handler = Handler(Looper.getMainLooper())
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+    private lateinit var urlInput: EditText
+    private lateinit var tokenInput: EditText
+    private lateinit var statusView: TextView
+    private lateinit var metricsView: TextView
+    private lateinit var chatInput: EditText
+    private lateinit var saveButton: Button
+    private var baseUrl = ""
+    private var accessToken = ""
+    private var busy = false
+    private val refreshTask = object : Runnable {
+        override fun run() {
+            if (accessToken.isNotBlank()) refreshStatus()
+            handler.postDelayed(this, 10_000)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        buildUi()
+        loadSaved()
+        handler.post(refreshTask)
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 28, 22, 22)
+            setBackgroundColor(0xFF080D1B.toInt())
+        }
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun label(text: String, size: Float = 15f): TextView = TextView(this).apply {
+            this.text = text; textSize = size; setTextColor(0xFFF3F6FF.toInt())
+            setPadding(0, 10, 0, 8)
+        }
+        fun field(hint: String, secret: Boolean = false): EditText = EditText(this).apply {
+            this.hint = hint; setTextColor(0xFFF3F6FF.toInt()); setHintTextColor(0xFF91A1BF.toInt())
+            setSingleLine(true); setPadding(12, 8, 12, 8)
+            setBackgroundColor(0xFF17233B.toInt())
+            if (secret) inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        fun button(text: String, action: () -> Unit): Button = Button(this).apply {
+            this.text = text; setOnClickListener { action() }
+        }
+        content.addView(label("FROZENRUN REMOTE", 23f))
+        content.addView(label("Sichere Fernsteuerung über HTTPS."))
+        urlInput = field("https://dein-tunnel.trycloudflare.com")
+        tokenInput = field("Fernzugriffsschlüssel", true)
+        content.addView(label("Server-Adresse"))
+        content.addView(urlInput)
+        content.addView(label("Fernzugriffsschlüssel"))
+        content.addView(tokenInput)
+        saveButton = button("Verbinden und speichern") { saveAndConnect() }
+        content.addView(saveButton)
+        statusView = label("Nicht verbunden", 17f)
+        statusView.setTypeface(null, Typeface.BOLD)
+        content.addView(statusView)
+        metricsView = label("Noch keine Messwerte")
+        content.addView(metricsView)
+        content.addView(button("Status aktualisieren") { refreshStatus() })
+        content.addView(button("Minecraft starten") { postAction("start") })
+        content.addView(button("Minecraft stoppen") { postAction("stop") })
+        content.addView(button("Neu verbinden") { postAction("reconnect") })
+        content.addView(label("Minecraft-Befehl / Nachricht"))
+        chatInput = field("z. B. /spawn")
+        content.addView(chatInput)
+        content.addView(button("Senden") { sendChat() })
+        content.addView(button("Nach Updates suchen") { checkUpdates() })
+        content.addView(label("Hinweis: Der Cloudflare Quick Tunnel kann nach einem Neustart eine neue Adresse erhalten. Dann hier die Server-Adresse aktualisieren.", 12f))
+        scroll.addView(content)
+        root.addView(scroll)
+        setContentView(root)
+    }
+
+    private fun loadSaved() {
+        try {
+            val master = MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            val prefs = EncryptedSharedPreferences.create(
+                this, "frozenrun_remote_secure", master,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+            urlInput.setText(prefs.getString("url", ""))
+            tokenInput.setText(prefs.getString("token", ""))
+            if (!prefs.getString("token", "").isNullOrBlank()) {
+                baseUrl = prefs.getString("url", "") ?: ""
+                accessToken = prefs.getString("token", "") ?: ""
+                statusView.text = "Schlüssel lokal verschlüsselt gespeichert"
+            }
+        } catch (e: Exception) {
+            statusView.text = "Sicherer Speicher konnte nicht initialisiert werden: ${e.message}"
+        }
+    }
+
+    private fun saveAndConnect() {
+        val rawUrl = urlInput.text.toString().trim().trimEnd('/')
+        val parsed = Uri.parse(rawUrl)
+        if (parsed.scheme != "https" || parsed.host.isNullOrBlank() || parsed.userInfo != null || parsed.query != null || parsed.fragment != null) {
+            statusView.text = "Bitte eine gültige HTTPS-Serveradresse ohne Zugangsdaten eingeben."
+            return
+        }
+        val token = tokenInput.text.toString().trim()
+        if (token.length < 40 || !token.matches(Regex("[A-Za-z0-9_-]+"))) {
+            statusView.text = "Der Fernzugriffsschlüssel ist ungültig."
+            return
+        }
+        try {
+            val master = MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            val prefs = EncryptedSharedPreferences.create(
+                this, "frozenrun_remote_secure", master,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+            prefs.edit().putString("url", rawUrl).putString("token", token).apply()
+            baseUrl = rawUrl
+            accessToken = token
+            statusView.text = "Verbindung wird geprüft …"
+            refreshStatus()
+        } catch (e: Exception) {
+            statusView.text = "Speichern fehlgeschlagen: ${e.message}"
+        }
+    }
+
+    private fun api(path: String, method: String = "GET", body: JSONObject? = null): JSONObject {
+        if (baseUrl.isBlank() || accessToken.isBlank()) throw IOException("Bitte zuerst Server-Adresse und Schlüssel speichern.")
+        val builder = Request.Builder().url(baseUrl + path).header("Authorization", "Bearer " + accessToken)
+            .header("Accept", "application/json")
+        if (method == "POST") builder.post((body ?: JSONObject()).toString().toRequestBody(jsonType))
+        val response = http.newCall(builder.build()).execute()
+        response.use {
+            val raw = it.body?.string().orEmpty()
+            val result = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("error", "Ungültige Serverantwort") }
+            if (!it.isSuccessful || result.optBoolean("ok") == false) throw IOException(result.optString("error", "HTTP ${it.code}"))
+            return result
+        }
+    }
+
+    private fun runApi(path: String, method: String = "GET", body: JSONObject? = null, onSuccess: (JSONObject) -> Unit = {}) {
+        if (busy) return
+        busy = true
+        executor.execute {
+            try {
+                val result = api(path, method, body)
+                runOnUiThread { busy = false; onSuccess(result) }
+            } catch (e: Exception) {
+                runOnUiThread { busy = false; statusView.text = "Fehler: ${e.message}" }
+            }
+        }
+    }
+
+    private fun refreshStatus() = runApi("/api/remote/status") { data ->
+        val online = data.optBoolean("online")
+        statusView.text = if (online) "Minecraft: ONLINE" else "Minecraft: OFFLINE"
+        statusView.setTextColor(if (online) 0xFF48D6A1.toInt() else 0xFFFF9BAD.toInt())
+        val host = data.optString("host", "–")
+        val user = data.optString("username", "–")
+        val error = data.optString("error", "")
+        metricsView.text = "Spieler: $user\nServer: $host\nDiscord: ${if (data.optBoolean("discordConnected")) "verbunden" else "getrennt"}\nStatus: ${if (error.isBlank() || error == "null") "Kein Fehler" else error}"
+        refreshMetrics()
+    }
+
+    private fun refreshMetrics() = runApi("/api/remote/metrics") { data ->
+        val memory = data.optJSONObject("memory")
+        val cpu = data.optJSONObject("cpu")
+        val cpuText = cpu?.opt("percent")?.toString() ?: "–"
+        val ram = memory?.opt("systemUsedPercent")?.toString() ?: "–"
+        metricsView.text = metricsView.text.toString() + "\nCPU: $cpuText % · RAM: $ram %"
+    }
+
+    private fun postAction(action: String) = runApi("/api/remote/$action", "POST") {
+        statusView.text = "Aktion ausgeführt."
+        refreshStatus()
+    }
+
+    private fun sendChat() {
+        val message = chatInput.text.toString().trim()
+        if (message.isBlank()) { statusView.text = "Bitte einen Befehl eingeben."; return }
+        runApi("/api/remote/chat", "POST", JSONObject().put("message", message)) {
+            chatInput.text.clear()
+            statusView.text = "Nachricht/Befehl gesendet."
+            refreshStatus()
+        }
+    }
+
+    private fun checkUpdates() {
+        executor.execute {
+            try {
+                val request = Request.Builder().url("https://api.github.com/repos/nick368747/Bot/releases/latest")
+                    .header("Accept", "application/vnd.github+json").build()
+                http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("GitHub-Updateprüfung fehlgeschlagen (HTTP ${response.code}).")
+                    val release = JSONObject(response.body?.string().orEmpty())
+                    val version = release.optString("tag_name", "unbekannt")
+                    val url = release.optString("html_url", "https://github.com/nick368747/Bot/releases")
+                    runOnUiThread {
+                        Toast.makeText(this, "Neueste veröffentlichte FrozenRun-Version: $version. Release-Seite wird geöffnet.", Toast.LENGTH_LONG).show()
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }
+                }
+            } catch (e: Exception) { runOnUiThread { statusView.text = "Updateprüfung: ${e.message}" } }
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(refreshTask)
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+}
