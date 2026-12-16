@@ -17,7 +17,21 @@ let updateDownloaded = false;
 let desktopSettings = { closeToTray: true, startWithWindows: false, manualUpdateInstall: true };
 const desktopSettingsFile = () => path.join(app.getPath("userData"), "desktop-settings.json");
 const botConfigFile = () => path.join(app.getPath("userData"), "bot-config.enc");
+const remoteAccessTokenFile = () => path.join(app.getPath("userData"), "remote-access.enc");
 const BOT_CONFIG_KEYS = ["MC_HOST","MC_PORT","MC_USERNAME","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
+function loadOrCreateRemoteAccessToken() {
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("Windows-Verschlüsselung ist nicht verfügbar; Fernzugriff bleibt deaktiviert.");
+  }
+  try {
+    const token = safeStorage.decryptString(fs.readFileSync(remoteAccessTokenFile()));
+    if (/^[A-Za-z0-9_-]{40,}$/.test(token)) return token;
+  } catch {}
+  const token = crypto.randomBytes(32).toString("base64url");
+  fs.mkdirSync(path.dirname(remoteAccessTokenFile()), { recursive: true });
+  fs.writeFileSync(remoteAccessTokenFile(), safeStorage.encryptString(token), { mode: 0o600 });
+  return token;
+}
 function readBotConfig() {
   try {
     if (!safeStorage.isEncryptionAvailable()) return {};
@@ -234,7 +248,9 @@ app.whenReady().then(async () => {
 
     desktopSettings = loadDesktopSettings();
     applyBotConfig();
+    process.env.REMOTE_API_TOKEN = loadOrCreateRemoteAccessToken();
     app.setLoginItemSettings({ openAtLogin: desktopSettings.startWithWindows });
+    ipcMain.handle("frozenrun:remote-access:get-token", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return process.env.REMOTE_API_TOKEN || ""; });
     ipcMain.handle("frozenrun:settings:get", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { ...desktopSettings }; });
     ipcMain.handle("frozenrun:settings:save", (event, value) => {
       if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
