@@ -8,7 +8,7 @@ if (!server.includes('const HOST = "127.0.0.1"')) throw new Error("Desktop serve
 for (const removed of ["PUBLIC_URL", "RENDER_EXTERNAL_URL", "/api/guest/status", 'url === "/gast"', 'setName("webseite")']) {
   if (server.includes(removed)) throw new Error("Legacy public hosting feature remains: " + removed);
 }
-for (const route of ['/terminal', '/chat', '/developer']) {
+for (const route of ['/terminal', '/chat', '/developer', '/remote-access']) {
   if (!server.includes('url === "' + route + '"')) throw new Error("Missing desktop route: " + route);
 }
 for (const [file, required] of [
