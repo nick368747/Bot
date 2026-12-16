@@ -13,7 +13,7 @@ for (const route of ['/terminal', '/chat', '/developer']) {
 }
 for (const [file, required] of [
   ["desktop/ui/index.html", ["/terminal", "/developer", "settingsNav", "eventSearch", "eventTypeFilter", "applyEventFilters", "metricsPollTimer", "startMetricsPolling"]],
-  ["desktop/ui/chat.html", ["lastChatSignature", "nearBottom", "/terminal", "/developer"]],
+  ["desktop/ui/chat.html", ["lastChatSignature", "wasNearBottom", "/terminal", "/developer"]],
   ["desktop/ui/developer.html", ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "MC_HOST", "saveBotConfig", "/terminal"]],
   ["desktop/ui/terminal.html", ["LIVE BOT-KONSOLE", "/api/minecraft/command", "/api/minecraft/start", "/api/minecraft/stop", "/api/status"]]
 ]) {
