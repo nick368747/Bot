@@ -388,6 +388,7 @@ function getWorldView() {
 
 const sessions = new Map();
 const loginAttempts = new Map();
+const remoteLoginAttempts = new Map();
 // ============================================================
 // Hilfsfunktionen
 // ============================================================
@@ -494,6 +495,23 @@ return null;
 }
 return session;
 }
+function remoteLoginRateLimited(req) {
+  const ip = String(req.socket.remoteAddress || "local");
+  const current = remoteLoginAttempts.get(ip) || { count: 0, since: Date.now() };
+  if (Date.now() - current.since > 60_000) {
+    current.count = 0;
+    current.since = Date.now();
+  }
+  current.count += 1;
+  remoteLoginAttempts.set(ip, current);
+  if (remoteLoginAttempts.size > 10000) {
+    for (const [key, item] of remoteLoginAttempts) {
+      if (Date.now() - item.since > 10 * 60_000) remoteLoginAttempts.delete(key);
+      if (remoteLoginAttempts.size <= 9000) break;
+    }
+  }
+  return current.count > 8;
+}
 function loginRateLimited(req) {
 const ip = String(req.socket.remoteAddress || "local");
 const current = loginAttempts.get(ip) || { count: 0, since: Date.now() };
@@ -553,7 +571,7 @@ function requireRemoteToken(req, res) {
   const authorization = String(req.headers.authorization || "");
   const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!constantTimeEqual(supplied, REMOTE_API_TOKEN)) {
-    if (loginRateLimited(req)) {
+    if (remoteLoginRateLimited(req)) {
       json(res, 429, { ok: false, error: "Zu viele Fernzugriffsversuche. Warte eine Minute." });
     } else {
       json(res, 401, { ok: false, error: "Ungültiger Fernzugriffsschlüssel." });
