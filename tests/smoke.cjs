@@ -47,6 +47,19 @@ async function run() {
     assert.equal(typeof remoteStatus.online, "boolean", "remote status contains Minecraft state");
     assert.ok(!JSON.stringify(remoteStatus).includes("userCode"), "remote status does not expose Microsoft device codes");
     assert.ok(!JSON.stringify(remoteStatus).includes("verificationUri"), "remote status does not expose Microsoft verification details");
+    const remoteMetricsResponse = await request("/api/remote/metrics", {
+      headers: { authorization: "Bearer " + remoteToken, "x-forwarded-proto": "https" }
+    });
+    assert.equal(remoteMetricsResponse.status, 200, "remote metrics endpoint accepts a valid HTTPS bearer request");
+    const remoteMetrics = await remoteMetricsResponse.json();
+    assert.equal(typeof remoteMetrics.cpu.cores, "number", "remote metrics contain CPU core count");
+    assert.equal(typeof remoteMetrics.memory.systemTotalBytes, "number", "remote metrics contain total system memory");
+    const remoteUnknown = await request("/api/remote/not-allowed", {
+      method: "POST",
+      headers: { authorization: "Bearer " + remoteToken, "x-forwarded-proto": "https", "content-type": "application/json" },
+      body: "{}"
+    });
+    assert.equal(remoteUnknown.status, 404, "remote API rejects routes outside the allowlist");
     for (const route of ["/api/minecraft/start", "/api/minecraft/stop", "/api/minecraft/reconnect",
       "/api/minecraft/home", "/api/minecraft/run", "/api/minecraft/stoprun", "/api/minecraft/auth",
       "/api/minecraft/chat", "/api/minecraft/pay", "/api/minecraft/command", "/api/discord/test", "/api/world3d", "/api/ui-settings", "/api/system/metrics"]) {
@@ -108,6 +121,16 @@ async function run() {
     assert.ok(html.includes("world3dToggle"), "desktop dashboard contains 3D on/off control");
     assert.ok(!html.includes("Letzte Discord-/Systemmeldungen"), "duplicate Discord feed is removed");
     assert.ok(!html.includes('id="discordFeed"'), "obsolete duplicate feed element is removed");
+    for (let i = 0; i < 7; i++) {
+      const badKey = await request("/api/remote/status", {
+        headers: { authorization: "Bearer invalid-remote-key", "x-forwarded-proto": "https" }
+      });
+      assert.equal(badKey.status, 401, "remote authentication failure is rejected");
+    }
+    const limitedRemote = await request("/api/remote/status", {
+      headers: { authorization: "Bearer another-invalid-remote-key", "x-forwarded-proto": "https" }
+    });
+    assert.equal(limitedRemote.status, 429, "repeated remote authentication failures are rate-limited");
     console.log("FrozenRun smoke tests passed: startup, local and remote authentication, HTTPS enforcement, protected APIs, metrics, UI settings, 3D toggle, Discord status, dashboard HTML.");
   } finally {
     child.kill("SIGTERM");
