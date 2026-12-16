@@ -2011,6 +2011,14 @@ if (req.method === "GET" && (url === "/terminal" || url === "/terminal/")) {
     return res.end(page);
   } catch (err) { return json(res, 404, { ok: false, error: "FrozenRun Bot-Terminal fehlt." }); }
 }
+if (req.method === "GET" && (url === "/remote-access" || url === "/remote-access/")) {
+  if (!getSession(req)) { res.writeHead(302, { Location: "/login?next=%2Fremote-access" }); return res.end(); }
+  try {
+    const page = fs.readFileSync(path.join(__dirname, "desktop", "ui", "remote-access.html"));
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY" });
+    return res.end(page);
+  } catch { return json(res, 404, { ok: false, error: "Fernzugriff-Seite fehlt." }); }
+}
 if (req.method === "GET" && (url === "/developer" || url === "/developer/")) {
   if (!getSession(req)) { res.writeHead(302, { Location: "/login?next=%2Fdeveloper" }); return res.end(); }
   try {
