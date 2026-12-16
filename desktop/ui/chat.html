@@ -334,7 +334,7 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
 const $ = id => document.getElementById(id);
 let busy = false;
 let refreshing = false;
-let lastChatSignature = "";
+let lastChatSignature = null;
 let lastRefreshError = "";
 
 function toast(message) {
