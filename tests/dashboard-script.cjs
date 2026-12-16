@@ -59,5 +59,21 @@ if (lengthGuardIndex < 0 || busyLockIndex < 0 || lengthGuardIndex > busyLockInde
 if (!server.includes('if (message.startsWith("/")) await sendCommand(message);')) {
   throw new Error("Server must route slash-prefixed chat input through the Minecraft command handler");
 }
+for (const route of ["/api/remote/status", "/api/remote/metrics", "/api/remote/start", "/api/remote/stop", "/api/remote/reconnect", "/api/remote/chat"]) {
+  if (!server.includes(route)) throw new Error("Missing Android remote API route: " + route);
+}
+if (!server.includes("function requireRemoteToken") || !server.includes("if (!isSecureRequest(req))")) {
+  throw new Error("Android remote API must require a bearer key over HTTPS");
+}
+if (!server.includes('const REMOTE_API_TOKEN = process.env.REMOTE_API_TOKEN || "";')) {
+  throw new Error("Android remote API key must be explicitly configured");
+}
+if (!desktopMain.includes("loadOrCreateRemoteAccessToken") || !desktopMain.includes("safeStorage.encryptString(token)")) {
+  throw new Error("Android remote key must be persisted with OS-backed encryption");
+}
+if (!preload.includes("getRemoteAccessInfo")) throw new Error("Desktop remote pairing info bridge missing");
+if (!read("desktop/ui/remote-access.html").includes("getRemoteAccessInfo")) {
+  throw new Error("Desktop remote access setup page missing");
+}
 
 console.log("FrozenRun desktop routes, secure config bridge, and all desktop UI scripts valid.");
