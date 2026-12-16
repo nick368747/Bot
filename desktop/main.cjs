@@ -252,6 +252,7 @@ app.whenReady().then(async () => {
     app.setLoginItemSettings({ openAtLogin: desktopSettings.startWithWindows });
     ipcMain.handle("frozenrun:remote-access:get-token", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return process.env.REMOTE_API_TOKEN || ""; });
     ipcMain.handle("frozenrun:remote-access:get-info", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { token: process.env.REMOTE_API_TOKEN || "", port }; });
+    ipcMain.handle("frozenrun:remote-access:rotate-token", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); const token = crypto.randomBytes(32).toString("base64url"); fs.writeFileSync(remoteAccessTokenFile(), safeStorage.encryptString(token), { mode: 0o600 }); app.relaunch(); app.exit(0); return { ok: true }; });
     ipcMain.handle("frozenrun:settings:get", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { ...desktopSettings }; });
     ipcMain.handle("frozenrun:settings:save", (event, value) => {
       if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");
