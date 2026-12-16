@@ -40,6 +40,8 @@ class MainActivity : Activity() {
     private lateinit var tokenInput: EditText
     private lateinit var statusView: TextView
     private lateinit var metricsView: TextView
+    private lateinit var eventsView: TextView
+    private var lastReportedError = ""
     private lateinit var chatInput: EditText
     private lateinit var saveButton: Button
     private var baseUrl = ""
@@ -95,6 +97,9 @@ class MainActivity : Activity() {
         content.addView(statusView)
         metricsView = label("Noch keine Messwerte")
         content.addView(metricsView)
+        content.addView(label("Letzte Ereignisse"))
+        eventsView = label("Noch keine Ereignisse", 13f)
+        content.addView(eventsView)
         content.addView(button("Status aktualisieren") { refreshStatus() })
         content.addView(button("Minecraft starten") { postAction("start") })
         content.addView(button("Minecraft stoppen") { postAction("stop") })
@@ -194,6 +199,17 @@ class MainActivity : Activity() {
         val user = data.optString("username", "–")
         val error = data.optString("error", "")
         metricsView.text = "Spieler: $user\nServer: $host\nDiscord: ${if (data.optBoolean("discordConnected")) "verbunden" else "getrennt"}\nStatus: ${if (error.isBlank() || error == "null") "Kein Fehler" else error}"
+        if (error.isNotBlank() && error != "null" && error != lastReportedError) {
+            Toast.makeText(this, "FrozenRun meldet einen Fehler: $error", Toast.LENGTH_LONG).show()
+        }
+        lastReportedError = error
+        val events = data.optJSONArray("events")
+        val lines = mutableListOf<String>()
+        if (events != null) for (i in 0 until minOf(events.length(), 8)) {
+            val item = events.optJSONObject(i) ?: continue
+            lines.add(item.optString("time") + " · " + item.optString("message"))
+        }
+        eventsView.text = if (lines.isEmpty()) "Noch keine Ereignisse" else lines.joinToString("\n")
         refreshMetrics()
     }
 
