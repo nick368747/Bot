@@ -17,9 +17,10 @@ button,a{display:inline-block;margin:12px 8px 0 0;padding:11px 15px;border:0;bor
 <p>Dieser zufällig erzeugte Schlüssel erlaubt deiner Android-App, FrozenRun zu überwachen und zu steuern. Er wird verschlüsselt auf diesem Windows-PC gespeichert und bleibt bei Neustarts gleich.</p><p>Lokales Tunnelziel: <code id="target">wird geladen …</code></p><p class="muted">Cloudflare Tunnel starten (cloudflared muss installiert sein):</p><div class="key" id="command">wird geladen …</div>
 <div id="key" class="key">Schlüssel wird sicher geladen …</div>
 <button id="copy" type="button" disabled>Schlüssel kopieren</button>
+<button id="rotate" type="button">Schlüssel erneuern</button>
 <a href="/">Zurück zum Dashboard</a>
 <p id="status" role="status" aria-live="polite"></p>
-<div class="warning"><strong>Wichtig:</strong> Behandle den Schlüssel wie ein Passwort. Teile ihn nicht mit anderen und veröffentliche ihn niemals. Wenn du vermutest, dass er bekannt wurde, beende den Tunnel und nutze den Schlüssel bis zu einer Schlüsselrotation nicht weiter.</div>
+<div class="warning"><strong>Wichtig:</strong> Behandle den Schlüssel wie ein Passwort. Teile ihn nicht mit anderen und veröffentliche ihn niemals. Wenn du vermutest, dass er bekannt wurde, klicke auf „Schlüssel erneuern“. FrozenRun startet neu und der alte Schlüssel wird ungültig.</div>
 <h2>Einrichtung</h2>
 <ol class="steps">
 <li>Installiere cloudflared und starte den oben angezeigten Befehl in PowerShell. Er verwendet den tatsächlichen lokalen Port dieser FrozenRun-Sitzung.</li>
@@ -35,6 +36,7 @@ button,a{display:inline-block;margin:12px 8px 0 0;padding:11px 15px;border:0;bor
   const status = document.getElementById("status");
   const target = document.getElementById("target");
   const command = document.getElementById("command");
+  const rotate = document.getElementById("rotate");
   try {
     if (!window.frozenRunDesktop?.getRemoteAccessInfo) throw new Error("Diese Seite muss in der installierten FrozenRun-Desktop-App geöffnet werden.");
     const info = await window.frozenRunDesktop.getRemoteAccessInfo();
@@ -44,6 +46,13 @@ button,a{display:inline-block;margin:12px 8px 0 0;padding:11px 15px;border:0;bor
     command.textContent = "cloudflared tunnel --url " + localTarget;
     key.textContent = info.token;
     copy.disabled = false;
+    rotate.addEventListener("click", async () => {
+      if (!confirm("Neuen Fernzugriffsschlüssel erzeugen? Die Android-App muss danach mit dem neuen Schlüssel verbunden werden.")) return;
+      try {
+        await window.frozenRunDesktop.rotateRemoteAccessToken();
+        status.textContent = "Schlüssel wird erneuert. FrozenRun startet neu. Öffne diese Seite danach erneut.";
+      } catch (error) { status.textContent = error.message || String(error); }
+    });
     copy.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(info.token);
