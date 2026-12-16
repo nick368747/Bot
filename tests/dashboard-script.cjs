@@ -39,4 +39,16 @@ const preload = read("desktop/preload.cjs");
 for (const api of ["getBotConfigStatus", "saveBotConfig", "restartApp"]) {
   if (!preload.includes(api)) throw new Error("Secure preload API missing: " + api);
 }
+
+const chatUi = read("desktop/ui/chat.html");
+if (!chatUi.includes(".app { display: contents; }") || !chatUi.includes("grid-template-columns: 220px minmax(0, 1fr)")) {
+  throw new Error("Chat desktop layout must expose header and main as grid items");
+}
+if (!chatUi.includes('const isCommand = value.startsWith("/");') || !chatUi.includes('{ message: value }')) {
+  throw new Error("Chat input must preserve normal messages and only treat slash-prefixed input as commands");
+}
+if (/value\\s*=\\s*["']\\/["']\\s*\\+/.test(chatUi)) {
+  throw new Error("Chat input must not automatically prefix every message with a slash");
+}
+
 console.log("FrozenRun desktop routes, secure config bridge, and all desktop UI scripts valid.");
