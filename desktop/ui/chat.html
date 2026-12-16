@@ -295,7 +295,7 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
         <div>
           <div class="eyebrow">MINECRAFT / CHAT CONSOLE</div>
           <h1>Chat &amp; Befehle</h1>
-          <div class="muted">Eingehender Minecraft-Chat wird hier live angezeigt. Normale Nachrichten werden als Chat gesendet; Eingaben mit / werden als Minecraft-Befehl ausgeführt.</div>
+          <div class="muted">Eingehender Minecraft-Chat wird hier live angezeigt. Jede Eingabe wird als Minecraft-Befehl gesendet. Das führende / wird bei Bedarf automatisch ergänzt.</div>
         </div>
         <span class="pill" id="status" role="status" aria-live="polite">● Verbinde…</span>
       </header>
@@ -307,9 +307,9 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
           </div>
           <form class="form" id="commandForm">
             <input id="command" maxlength="256" placeholder="Nachricht schreiben oder /Befehl eingeben" autocomplete="off" aria-label="Chatnachricht oder Minecraft-Befehl">
-            <button class="btn primary" id="send" type="submit">⌁ Senden</button>
+            <button class="btn primary" id="send" type="submit">⌁ Als Befehl senden</button>
           </form>
-          <div class="warning">Normale Eingaben werden als Minecraft-Chatnachricht gesendet. Beginnt die Eingabe mit <b>/</b>, wird sie als Minecraft-Befehl ausgeführt.</div>
+          <div class="warning">Jede Eingabe wird als Minecraft-Befehl gesendet. Das führende <b>/</b> wird automatisch ergänzt, falls du es nicht selbst eingibst.</div>
         </section>
         <aside class="sidecol">
           <section class="panel">
@@ -321,7 +321,7 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
           </section>
           <section class="panel">
             <strong>Ausgehende Aktionen</strong>
-            <p class="note">Normale Texte werden als Chatnachricht gesendet. Mit / am Anfang wird der Text als Minecraft-Befehl ausgeführt. Alle Aktionen benötigen eine aktive Minecraft-Verbindung.</p>
+            <p class="note">Alle Eingaben werden als Minecraft-Befehl gesendet. Das führende / wird automatisch ergänzt. Die Aktion benötigt eine aktive Minecraft-Verbindung.</p>
           </section>
         </aside>
       </div>
@@ -489,11 +489,12 @@ $("commandForm").addEventListener("submit", async event => {
   $("send").disabled = true;
   $("command").disabled = true;
   $("send").textContent = "Wird gesendet…";
-  const isCommand = value.startsWith("/");
+  const command = value.startsWith("/") ? value : "/" + value;
+  if (command.length > 256) { toast("Befehl ist zu lang (max. 256 Zeichen)."); return; }
   try {
-    await api("/api/minecraft/chat", { message: value });
+    await api("/api/minecraft/chat", { message: command });
     $("command").value = "";
-    toast(isCommand ? "Minecraft-Befehl gesendet." : "Chatnachricht gesendet.");
+    toast("Minecraft-Befehl gesendet: " + command);
     await refresh();
   } catch (error) {
     toast(error.message);
@@ -501,7 +502,7 @@ $("commandForm").addEventListener("submit", async event => {
     busy = false;
     $("send").disabled = false;
     $("command").disabled = false;
-    $("send").textContent = "⌁ Senden";
+    $("send").textContent = "⌁ Als Befehl senden";
     $("command").focus();
   }
 });
