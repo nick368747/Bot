@@ -7,11 +7,12 @@ const fs = require("node:fs");
 const port = 18000 + (process.pid % 1000);
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "frozenrun-smoke-"));
 const password = "ci-smoke-password";
+const remoteToken = "ci-remote-token-with-enough-entropy-1234567890";
 const base = `http://127.0.0.1:${port}`;
 const child = spawn(process.execPath, ["index.js"], {
   cwd: process.cwd(),
   env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", WEB_PASSWORD: password,
-    DATA_DIR: temp, MC_PROFILES_FOLDER: path.join(temp, "minecraft"),
+    DATA_DIR: temp, MC_PROFILES_FOLDER: path.join(temp, "minecraft"), REMOTE_API_TOKEN: remoteToken,
     DISCORD_TOKEN: "", DISCORD_CLIENT_ID: "", DISCORD_GUILD_ID: "" },
   stdio: ["ignore", "pipe", "pipe"]
 });
@@ -34,6 +35,18 @@ async function run() {
     assert.equal(guestPage.status, 404, "public guest page is removed");
     const unauth = await request("/api/status");
     assert.equal(unauth.status, 401, "dashboard API rejects unauthenticated access");
+    const remoteNoToken = await request("/api/remote/status", { headers: { "x-forwarded-proto": "https" } });
+    assert.equal(remoteNoToken.status, 401, "remote API rejects a missing bearer token");
+    const remoteNoHttps = await request("/api/remote/status", { headers: { authorization: "Bearer " + remoteToken } });
+    assert.equal(remoteNoHttps.status, 400, "remote API rejects requests without HTTPS forwarding");
+    const remoteStatusResponse = await request("/api/remote/status", {
+      headers: { authorization: "Bearer " + remoteToken, "x-forwarded-proto": "https" }
+    });
+    assert.equal(remoteStatusResponse.status, 200, "remote API accepts the configured bearer token over HTTPS");
+    const remoteStatus = await remoteStatusResponse.json();
+    assert.equal(typeof remoteStatus.online, "boolean", "remote status contains Minecraft state");
+    assert.ok(!JSON.stringify(remoteStatus).includes("userCode"), "remote status does not expose Microsoft device codes");
+    assert.ok(!JSON.stringify(remoteStatus).includes("verificationUri"), "remote status does not expose Microsoft verification details");
     for (const route of ["/api/minecraft/start", "/api/minecraft/stop", "/api/minecraft/reconnect",
       "/api/minecraft/home", "/api/minecraft/run", "/api/minecraft/stoprun", "/api/minecraft/auth",
       "/api/minecraft/chat", "/api/minecraft/pay", "/api/minecraft/command", "/api/discord/test", "/api/world3d", "/api/ui-settings", "/api/system/metrics"]) {
@@ -95,7 +108,7 @@ async function run() {
     assert.ok(html.includes("world3dToggle"), "desktop dashboard contains 3D on/off control");
     assert.ok(!html.includes("Letzte Discord-/Systemmeldungen"), "duplicate Discord feed is removed");
     assert.ok(!html.includes('id="discordFeed"'), "obsolete duplicate feed element is removed");
-    console.log("FrozenRun smoke tests passed: startup, login/session, protected API, system metrics, UI settings, status, 3D toggle on/off, Discord status, dashboard HTML.");
+    console.log("FrozenRun smoke tests passed: startup, local and remote authentication, HTTPS enforcement, protected APIs, metrics, UI settings, 3D toggle, Discord status, dashboard HTML.");
   } finally {
     child.kill("SIGTERM");
     await sleep(300);
