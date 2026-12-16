@@ -3,6 +3,8 @@ package de.frozenrun.remote
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
+import android.os.Build
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
@@ -244,8 +246,9 @@ class MainActivity : Activity() {
                             break
                         }
                     }
+                    val updateApkUrl = apkUrl
                     runOnUiThread {
-                        if (apkUrl == null) {
+                        if (updateApkUrl == null) {
                             AlertDialog.Builder(this)
                                 .setTitle("Update $latest verfügbar")
                                 .setMessage("Für diese Version ist noch keine Android-APK am GitHub-Release angehängt.")
@@ -255,7 +258,7 @@ class MainActivity : Activity() {
                             AlertDialog.Builder(this)
                                 .setTitle("Update $latest verfügbar")
                                 .setMessage("Die neue APK wird heruntergeladen. Die Installation musst du anschließend in Android bestätigen.")
-                                .setPositiveButton("Herunterladen") { _, _ -> downloadAndInstall(apkUrl) }
+                                .setPositiveButton("Herunterladen") { _, _ -> downloadAndInstall(updateApkUrl) }
                                 .setNegativeButton("Abbrechen", null).show()
                         }
                     }
@@ -276,6 +279,11 @@ class MainActivity : Activity() {
     }
 
     private fun downloadAndInstall(url: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            statusView.text = "Bitte erlaube FrozenRun Remote in Android die Installation unbekannter Apps und starte das Update erneut."
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
         if (!url.startsWith("https://github.com/")) {
             statusView.text = "Updatequelle nicht zulässig."
             return
