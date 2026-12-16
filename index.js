@@ -42,6 +42,7 @@ const APP_VERSION = String(process.env.APP_VERSION || require("./package.json").
 const PORT = Number(process.env.PORT || 10000);
 const HOST = "127.0.0.1"; // FrozenRun ist ausschließlich lokal erreichbar.
 const WEB_PASSWORD = process.env.WEB_PASSWORD || "";
+const REMOTE_API_TOKEN = process.env.REMOTE_API_TOKEN || "";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MC_PROFILES_FOLDER =
 process.env.MC_PROFILES_FOLDER || path.join(process.cwd(), ".minecraft");
@@ -539,6 +540,23 @@ const left = Buffer.from(String(a));
 const right = Buffer.from(String(b));
 if (left.length !== right.length) return false;
 return crypto.timingSafeEqual(left, right);
+}
+function requireRemoteToken(req, res) {
+  if (!REMOTE_API_TOKEN) {
+    json(res, 503, { ok: false, error: "Fernzugriff ist auf diesem PC nicht eingerichtet." });
+    return false;
+  }
+  if (!isSecureRequest(req)) {
+    json(res, 400, { ok: false, error: "Fernzugriff erfordert eine HTTPS-Verbindung." });
+    return false;
+  }
+  const authorization = String(req.headers.authorization || "");
+  const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!constantTimeEqual(supplied, REMOTE_API_TOKEN)) {
+    json(res, 401, { ok: false, error: "Ungültiger Fernzugriffsschlüssel." });
+    return false;
+  }
+  return true;
 }
 function publicStatus() {
 return {
@@ -2067,6 +2085,45 @@ return res.end(dashboard);
 } catch (err) {
 return json(res, 404, { ok: false, error: "FrozenRun 4.0 Dashboard-Datei fehlt." });
 }
+}
+// Native Android API: getrennte Bearer-Authentifizierung, ausschließlich über HTTPS.
+if (url.startsWith("/api/remote/")) {
+  if (!requireRemoteToken(req, res)) return;
+  if (req.method === "GET" && url === "/api/remote/status") return json(res, 200, publicStatus());
+  if (req.method === "GET" && url === "/api/remote/metrics") {
+    const memory = process.memoryUsage();
+    const totalMemory = os.totalmem();
+    const freeMemory = os.freemem();
+    return json(res, 200, {
+      ok: true,
+      sampledAt: cpuMetrics.sampledAt,
+      cpu: { ...cpuMetrics },
+      memory: {
+        processRssBytes: memory.rss,
+        processHeapUsedBytes: memory.heapUsed,
+        systemTotalBytes: totalMemory,
+        systemFreeBytes: freeMemory,
+        systemUsedPercent: totalMemory > 0 ? Math.round((1 - freeMemory / totalMemory) * 1000) / 10 : null
+      },
+      host: { platform: process.platform, architecture: process.arch, uptimeSeconds: os.uptime() }
+    });
+  }
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Methode nicht erlaubt." });
+  try {
+    if (url === "/api/remote/start") minecraftStarten();
+    else if (url === "/api/remote/stop") minecraftStoppen();
+    else if (url === "/api/remote/reconnect") minecraftNeuVerbinden();
+    else if (url === "/api/remote/chat") {
+      const body = await readJson(req);
+      const message = sanitizeChatMessage(body.message);
+      if (!message) return json(res, 400, { ok: false, error: "Nachricht ist leer." });
+      if (message.length > 256) return json(res, 400, { ok: false, error: "Nachricht ist zu lang (max. 256 Zeichen)." });
+      await sendChatMessage(message);
+    } else return json(res, 404, { ok: false, error: "Nicht gefunden." });
+    return json(res, 200, publicStatus());
+  } catch (err) {
+    return json(res, 400, { ok: false, error: err?.message || "Aktion fehlgeschlagen." });
+  }
 }
 if (req.method === "POST" && url === "/api/login") {
 if (loginRateLimited(req)) return json(res, 429, { ok: false, error: "Zu viele Login-Versuche. Warte eine Minute." });
