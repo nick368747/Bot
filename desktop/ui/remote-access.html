@@ -19,24 +19,42 @@ button,a{display:inline-block;margin:12px 8px 0 0;padding:11px 15px;border:0;bor
 <button id="copy" type="button" disabled>Schlüssel kopieren</button>
 <a href="/">Zurück zum Dashboard</a>
 <p id="status" role="status" aria-live="polite"></p>
-<div class="warning"><strong>Wichtig:</strong> Behandle den Schlüssel wie ein Passwort. Teile ihn nicht mit anderen und veröffentliche ihn niemals. Wenn du vermutest, dass er bekannt wurde, muss ich eine Funktion zum Zurücksetzen ergänzen, bevor du den Fernzugriff öffentlich nutzt.</div>
+<div class="warning"><strong>Wichtig:</strong> Behandle den Schlüssel wie ein Passwort. Teile ihn nicht mit anderen und veröffentliche ihn niemals. Wenn du vermutest, dass er bekannt wurde, beende den Tunnel und nutze den Schlüssel bis zu einer Schlüsselrotation nicht weiter.</div>
 <h2>Einrichtung</h2>
 <ol class="steps">
-<li>Starte auf deinem Windows-PC einen HTTPS-Tunnel zu <code>http://127.0.0.1:10000</code> (Cloudflare Quick Tunnel ist kostenlos, die Adresse kann sich ändern).</li>
+<li>Installiere cloudflared und starte den oben angezeigten Befehl in PowerShell. Er verwendet den tatsächlichen lokalen Port dieser FrozenRun-Sitzung.</li>
 <li>Trage die HTTPS-Adresse und diesen Schlüssel in der FrozenRun-Android-App ein.</li>
 <li>Der Android-Zugriff funktioniert ausschließlich über HTTPS.</li>
 </ol>
 <p class="muted">Die Android-App und der Tunnel sind noch in Entwicklung. Gib den Schlüssel erst in eine vertrauenswürdige FrozenRun-App ein.</p>
 </main>
 <script>
-(async()=>{
- const key=document.getElementById("key"),copy=document.getElementById("copy"),status=document.getElementById("status"),target=document.getElementById("target"),command=document.getElementById("command");
- try{
-  if(!window.frozenRunDesktop?.getRemoteAccessToken)throw new Error("Diese Seite muss in der installierten FrozenRun-Desktop-App geöffnet werden.");
-  const token=await window.frozenRunDesktop.getRemoteAccessToken();
-  if(!token)throw new Error("Fernzugriffsschlüssel ist nicht verfügbar.");
-  key.textContent=token;copy.disabled=false;
-  copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(token);status.textContent="Schlüssel in die Zwischenablage kopiert.";}catch{status.textContent="Kopieren nicht möglich. Markiere den Schlüssel und kopiere ihn manuell."; }});
- }catch(error){key.textContent="Nicht verfügbar";status.textContent=error.message||String(error);}
+(async () => {
+  const key = document.getElementById("key");
+  const copy = document.getElementById("copy");
+  const status = document.getElementById("status");
+  const target = document.getElementById("target");
+  const command = document.getElementById("command");
+  try {
+    if (!window.frozenRunDesktop?.getRemoteAccessInfo) throw new Error("Diese Seite muss in der installierten FrozenRun-Desktop-App geöffnet werden.");
+    const info = await window.frozenRunDesktop.getRemoteAccessInfo();
+    if (!info.token || !Number.isInteger(info.port)) throw new Error("Fernzugriff ist nicht verfügbar.");
+    const localTarget = "http://127.0.0.1:" + info.port;
+    target.textContent = localTarget;
+    command.textContent = "cloudflared tunnel --url " + localTarget;
+    key.textContent = info.token;
+    copy.disabled = false;
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(info.token);
+        status.textContent = "Schlüssel in die Zwischenablage kopiert.";
+      } catch {
+        status.textContent = "Kopieren nicht möglich. Markiere den Schlüssel und kopiere ihn manuell.";
+      }
+    });
+  } catch (error) {
+    key.textContent = "Nicht verfügbar";
+    status.textContent = error.message || String(error);
+  }
 })();
 </script></body></html>
