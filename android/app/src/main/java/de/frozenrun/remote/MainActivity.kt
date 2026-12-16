@@ -134,7 +134,7 @@ class MainActivity : Activity() {
     private fun saveAndConnect() {
         val rawUrl = urlInput.text.toString().trim().trimEnd('/')
         val parsed = Uri.parse(rawUrl)
-        if (parsed.scheme != "https" || parsed.host.isNullOrBlank() || parsed.userInfo != null || parsed.query != null || parsed.fragment != null) {
+        if (parsed.scheme != "https" || parsed.host.isNullOrBlank() || parsed.userInfo != null || parsed.query != null || parsed.fragment != null || parsed.path.isNotEmpty() && parsed.path != "/") {
             statusView.text = "Bitte eine gültige HTTPS-Serveradresse ohne Zugangsdaten eingeben."
             return
         }
