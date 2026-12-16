@@ -205,7 +205,7 @@ class MainActivity : Activity() {
         lastReportedError = error
         val events = data.optJSONArray("events")
         val lines = mutableListOf<String>()
-        if (events != null) for (i in 0 until minOf(events.length(), 8)) {
+        if (events != null) for (i in maxOf(0, events.length() - 8) until events.length()) {
             val item = events.optJSONObject(i) ?: continue
             lines.add(item.optString("time") + " · " + item.optString("message"))
         }
