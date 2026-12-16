@@ -24,8 +24,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Install Node.js dependencies for desktop smoke tests
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Check desktop and server JavaScript
         run: npm run check
+      - name: Run HTTP and remote API smoke tests
+        run: npm run smoke
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
