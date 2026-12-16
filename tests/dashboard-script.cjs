@@ -48,4 +48,11 @@ if (!chatUi.includes('const command = value.startsWith("/") ? value : "/" + valu
   throw new Error("Chat input must automatically prefix commands with / and preserve an existing slash");
 }
 
+if (!chatUi.includes('let lastChatSignature = null;')) {
+  throw new Error("Chat must render the empty state on first load");
+}
+if (chatUi.indexOf('if (command.length > 256)') > chatUi.indexOf('busy = true;')) {
+  throw new Error("Invalid chat commands must be rejected before locking the send controls");
+}
+
 console.log("FrozenRun desktop routes, secure config bridge, and all desktop UI scripts valid.");
