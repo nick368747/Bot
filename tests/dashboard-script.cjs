@@ -65,11 +65,20 @@ for (const route of ["/api/remote/status", "/api/remote/metrics", "/api/remote/s
 if (!server.includes("function requireRemoteToken") || !server.includes("if (!isSecureRequest(req))")) {
   throw new Error("Android remote API must require a bearer key over HTTPS");
 }
+if (!server.includes("function remotePublicStatus()") || !server.includes('status.events = status.events.filter(event => event.type !== "auth")')) {
+  throw new Error("Android status must redact Microsoft authentication events");
+}
+if (!server.includes("function remoteLoginRateLimited(req)")) {
+  throw new Error("Android bearer authentication must have its own rate limit");
+}
 if (!server.includes('const REMOTE_API_TOKEN = process.env.REMOTE_API_TOKEN || "";')) {
   throw new Error("Android remote API key must be explicitly configured");
 }
 if (!desktopMain.includes("loadOrCreateRemoteAccessToken") || !desktopMain.includes("safeStorage.encryptString(token)")) {
   throw new Error("Android remote key must be persisted with OS-backed encryption");
+}
+if (!desktopMain.includes('console.error("Android-Fernzugriff deaktiviert:"')) {
+  throw new Error("Failure to access Windows secure storage must not block desktop startup");
 }
 if (!preload.includes("getRemoteAccessInfo")) throw new Error("Desktop remote pairing info bridge missing");
 if (!preload.includes("rotateRemoteAccessToken") || !desktopMain.includes("remote-access:rotate-token")) throw new Error("Remote access key rotation is not wired");
