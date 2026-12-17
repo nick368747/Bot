@@ -2051,9 +2051,19 @@ if (req.method === "GET" && (url === "/terminal" || url === "/terminal/")) {
 if (req.method === "GET" && (url === "/remote-access" || url === "/remote-access/")) {
   if (!getSession(req)) { res.writeHead(302, { Location: "/login?next=%2Fremote-access" }); return res.end(); }
   try {
-    const page = fs.readFileSync(path.join(__dirname, "desktop", "ui", "remote-access.html"));
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY" });
-    return res.end(page);
+    const page = fs.readFileSync(path.join(__dirname, "desktop", "ui", "remote-access.html"), "utf8");
+    const nonce = crypto.randomBytes(18).toString("base64");
+    const html = page.replaceAll("__FROZENRUN_CSP_NONCE__", nonce);
+    if (html === page) throw new Error("CSP nonce placeholder is missing.");
+    res.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "X-Frame-Options": "DENY",
+      "Content-Security-Policy": "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+    });
+    return res.end(html);
   } catch { return json(res, 404, { ok: false, error: "Fernzugriff-Seite fehlt." }); }
 }
 if (req.method === "GET" && (url === "/developer" || url === "/developer/")) {
