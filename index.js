@@ -400,7 +400,8 @@ const entry = { time: nowIso(), message: String(message), type };
 eventLog.push(entry);
 while (eventLog.length > 150) eventLog.shift();
 console.log(`[${type.toUpperCase()}] ${message}`);
-void sendDiscordLog(message, type);
+// Microsoft device-login events are local-only; never forward authentication material to Discord.
+if (type !== "auth") void sendDiscordLog(message, type);
 }
 function stripMinecraftFormatting(value) {
 return String(value ?? "").replace(/§./gu, "").replace(/§/gu, "");
@@ -792,7 +793,7 @@ try {
       expiresIn: Number(data.expires_in || 0),
       receivedAt: Date.now()
     };
-    addEvent(`Microsoft-Anmeldung wartet auf Bestätigung: ${data.user_code || "Code nicht vorhanden"}`, "auth");
+    addEvent("Microsoft-Anmeldung wartet auf Bestätigung.", "auth");
   });
   minecraftAuthflow = authflow;
   minecraftAuthPromise = authflow.getXboxToken().then(() => {
