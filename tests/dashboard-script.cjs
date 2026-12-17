@@ -69,6 +69,9 @@ if (lengthGuardIndex < 0 || busyLockIndex < 0 || lengthGuardIndex > busyLockInde
 if (!server.includes('if (message.startsWith("/")) await sendCommand(message);')) {
   throw new Error("Server must route slash-prefixed chat input through the Minecraft command handler");
 }
+if (!server.includes('const v=raw.startsWith(\'/\')?raw:\'/\'+raw;') || !server.includes("Befehl ist zu lang (max. 256 Zeichen).")) {
+  throw new Error("Dashboard chat input must prefix commands once and reject overlong commands");
+}
 for (const route of ["/api/remote/status", "/api/remote/metrics", "/api/remote/start", "/api/remote/stop", "/api/remote/reconnect", "/api/remote/chat"]) {
   if (!server.includes(route)) throw new Error("Missing Android remote API route: " + route);
 }
