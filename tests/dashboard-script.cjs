@@ -45,6 +45,13 @@ if (!allowlist) throw new Error("Encrypted desktop config allowlist missing");
 for (const key of ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_GUILD_ID", "MC_HOST", "MC_PORT", "MC_USERNAME"]) {
   if (!allowlist[1].includes('"' + key + '"')) throw new Error("Encrypted config key missing: " + key);
 }
+const androidBuild = read("android/app/build.gradle.kts");
+const androidWorkflow = read(".github/workflows/android.yml");
+if (!androidBuild.includes('providers.gradleProperty("versionCode").orElse("1").get().toInt()') ||
+    !androidWorkflow.includes('-PversionCode=${{ github.run_number }}')) {
+  throw new Error("Android CI builds must use a monotonically increasing versionCode");
+}
+
 const preload = read("desktop/preload.cjs");
 for (const api of ["getBotConfigStatus", "saveBotConfig", "restartApp"]) {
   if (!preload.includes(api)) throw new Error("Secure preload API missing: " + api);
