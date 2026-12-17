@@ -1,7 +1,7 @@
 name: FrozenRun Android Remote
 on:
   push:
-    branches: [feature/android-remote-app]
+    branches: [feature/android-remote-app, feature/android-remote-hardening]
     paths:
       - "android/**"
       - "index.js"
