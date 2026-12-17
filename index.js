@@ -1380,7 +1380,7 @@ AFK</button><button class="btn" data-action="run"><span aria-hidden="true">➜</
 stoppen</button><button class="btn" data-action="mc-login" type="button">MC Anmeldung</button>
 </div></div>
 <div class="card section" id="chatPanel"><h2>Minecraft-Chat</h2><div id="chat" class="chat"></div><div class="forms" style="margin-top:
-10px"><input id="chatInput" maxlength="256" placeholder="Nachricht an den Minecraft-Chat"><button class="btn primary"
+10px"><input id="chatInput" maxlength="256" placeholder="Befehl, z. B. say Hallo oder /spawn"><button class="btn primary"
 id="chatSend">Senden</button></div></div>
 <div class="card section" id="moneyPanel"><h2>Geld senden</h2><div class="forms"><input id="moneyInput" inputmode="decimal"
 placeholder="Betrag, z. B. 500"><button class="btn primary" id="moneySend">Senden</button></div><div class="sub"
@@ -1452,7 +1452,7 @@ for(const b of document.querySelectorAll('[data-action]')){
   finally{b.dataset.busy='0';b.disabled=false;b.textContent=original;}
  });
 }
-$('chatSend').addEventListener('click',async()=>{try{const v=$('chatInput').value.trim();if(!v)throw new Error('Bitte eine Nachricht eingeben.');await api('/api/minecraft/chat',{message:v});$('chatInput').value='';toast(v.startsWith('/')?'Minecraft-Befehl gesendet':'Chatnachricht gesendet');await refresh()}catch(e){toast(e.message)}});
+$('chatSend').addEventListener('click',async()=>{try{const raw=$('chatInput').value.trim();if(!raw)throw new Error('Bitte einen Befehl eingeben.');const v=raw.startsWith('/')?raw:'/'+raw;if(v.length>256)throw new Error('Befehl ist zu lang (max. 256 Zeichen).');await api('/api/minecraft/chat',{message:v});$('chatInput').value='';toast('Minecraft-Befehl gesendet: '+v);await refresh()}catch(e){toast(e.message)}});
 $('moneySend').addEventListener('click',async()=>{try{const v=$('moneyInput').value;await api('/api/minecraft/pay',{amount:
 v});$('moneyInput').value='';toast('Geld gesendet');await refresh()}catch(e){toast(e.message)}});
 $('commandSend').addEventListener('click',async()=>{try{const v=$('commandInput').value;await api('/api/minecraft/command',{
