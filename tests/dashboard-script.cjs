@@ -99,6 +99,23 @@ if (!read("desktop/ui/remote-access.html").includes("getRemoteAccessInfo")) {
   throw new Error("Desktop remote access setup page missing");
 }
 
+const remotePage = read("desktop/ui/remote-access.html");
+if (!remotePage.includes('<script nonce="__FROZENRUN_CSP_NONCE__">')) {
+  throw new Error("Remote access inline script must require a per-response CSP nonce");
+}
+if (!server.includes('const nonce = crypto.randomBytes(18).toString("base64")') ||
+    !server.includes('"Content-Security-Policy"') ||
+    !server.includes("script-src 'nonce-")) {
+  throw new Error("Remote access page must send a nonce-based Content Security Policy");
+}
+if (!desktopMain.includes("function isTrustedRemoteAccessIpc(event)") ||
+    !desktopMain.includes('url.pathname === "/remote-access"') ||
+    !desktopMain.includes("frame !== event.sender.mainFrame") ||
+    !desktopMain.includes('remote-access:get-info", event => { if (!isTrustedRemoteAccessIpc(event))') ||
+    !desktopMain.includes('remote-access:rotate-token", event => { if (!isTrustedRemoteAccessIpc(event))')) {
+  throw new Error("Remote access token IPC must be limited to the top-level pairing page");
+}
+
 if (!server.includes('if (type !== "auth") void sendDiscordLog(message, type);')) {
   throw new Error("Microsoft authentication events must never be forwarded to Discord");
 }
