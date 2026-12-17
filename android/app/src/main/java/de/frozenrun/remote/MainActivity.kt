@@ -131,12 +131,22 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun isAllowedServerUrl(value: String): Boolean {
+        val parsed = Uri.parse(value)
+        val host = parsed.host?.lowercase(java.util.Locale.ROOT) ?: return false
+        return parsed.scheme == "https" &&
+            host.endsWith(".trycloudflare.com") &&
+            parsed.userInfo == null &&
+            parsed.port == -1 &&
+            (parsed.path.isNullOrEmpty() || parsed.path == "/") &&
+            parsed.query == null &&
+            parsed.fragment == null
+    }
+
     private fun saveAndConnect() {
         val rawUrl = urlInput.text.toString().trim().trimEnd('/')
-        val parsed = Uri.parse(rawUrl)
-        val requestPath = parsed.path.orEmpty()
-        if (parsed.scheme != "https" || parsed.host.isNullOrBlank() || parsed.userInfo != null || parsed.query != null || parsed.fragment != null || requestPath.isNotEmpty() && requestPath != "/") {
-            statusView.text = "Bitte eine gültige HTTPS-Serveradresse ohne Zugangsdaten eingeben."
+        if (!isAllowedServerUrl(rawUrl)) {
+            statusView.text = "Bitte eine gültige HTTPS-Cloudflare-Quick-Tunnel-Adresse ohne Zugangsdaten eingeben."
             return
         }
         val token = tokenInput.text.toString().trim()
@@ -163,6 +173,7 @@ class MainActivity : Activity() {
 
     private fun api(path: String, method: String = "GET", body: JSONObject? = null): JSONObject {
         if (baseUrl.isBlank() || accessToken.isBlank()) throw IOException("Bitte zuerst Server-Adresse und Schlüssel speichern.")
+        if (!isAllowedServerUrl(baseUrl)) throw IOException("Unsichere oder nicht unterstützte Server-Adresse. Erlaubt sind ausschließlich HTTPS-Cloudflare-Quick-Tunnel.")
         val builder = Request.Builder().url(baseUrl + path).header("Authorization", "Bearer " + accessToken)
             .header("Accept", "application/json")
         if (method == "POST") builder.post((body ?: JSONObject()).toString().toRequestBody(jsonType))
