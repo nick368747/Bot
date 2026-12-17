@@ -30,6 +30,16 @@ for (const [file, required] of [
   }
 }
 const desktopMain = read("desktop/main.cjs");
+if (!desktopMain.includes("app.requestSingleInstanceLock()") || !desktopMain.includes('app.on("second-instance"')) {
+  throw new Error("Desktop must enforce a single running instance and focus it on a second launch");
+}
+const trayIconMatch = desktopMain.match(/const TRAY_ICON_PNG_BASE64 = "([^"]+)";/);
+if (!trayIconMatch || !Buffer.from(trayIconMatch[1], "base64").subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+  throw new Error("Windows tray icon must be a valid embedded PNG, not an unsupported SVG");
+}
+if (!desktopMain.includes("nativeImage.createFromBuffer")) {
+  throw new Error("Windows tray icon must be loaded from a PNG buffer");
+}
 const allowlist = desktopMain.match(/const BOT_CONFIG_KEYS = \[([\s\S]*?)\];/);
 if (!allowlist) throw new Error("Encrypted desktop config allowlist missing");
 for (const key of ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_GUILD_ID", "MC_HOST", "MC_PORT", "MC_USERNAME"]) {
@@ -86,4 +96,11 @@ if (!read("desktop/ui/remote-access.html").includes("getRemoteAccessInfo")) {
   throw new Error("Desktop remote access setup page missing");
 }
 
-console.log("FrozenRun desktop routes, secure config bridge, and all desktop UI scripts valid.");
+if (!server.includes('if (type !== "auth") void sendDiscordLog(message, type);')) {
+  throw new Error("Microsoft authentication events must never be forwarded to Discord");
+}
+if (!server.includes('addEvent("Microsoft-Anmeldung wartet auf Bestätigung.", "auth");')) {
+  throw new Error("Microsoft device codes must not be written into general event messages");
+}
+
+console.log("FrozenRun desktop routes, secure config bridge, auth-log isolation, and all desktop UI scripts valid.");
