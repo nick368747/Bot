@@ -51,6 +51,8 @@ jobs:
       - name: Ensure installer and update metadata are attached to the release
         if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && inputs.publish_release == true)
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $version = (Get-Content package.json | ConvertFrom-Json).version
           $installer = "dist/FrozenRun-Setup-$version.exe"
