@@ -62,6 +62,19 @@ function sendUpdateStatus(status, detail = {}) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("frozenrun:update-status", { status, ...detail });
 }
 const password = crypto.randomBytes(32).toString("base64url");
+const TRAY_ICON_PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABmJLR0QA/wD/AP+gvaeTAAAD/UlEQVRYhcWXbWhVdRzHP/9zH9fKxtR793DTag+mLRaUt7GNsBdulotkTYIWbBBLiOpNPqziKgT2BL6IYVCYQylBQrFMM4t56UHRSnTLW7Yl4bbG7r1n25m6tnvvOb9emGK53d3FGfu+OfDn+/t9P4dzzv/8f4p/JCIefZR1Cp4GyoBs7JWhFKfFYvv8HLXv2qICiI9JoUpxCKHcNE06z56m9+IfjE+M25Ls9XgpKb2Hpcvuu7a0N3ceTUqpCSUinqFLnEQoP3H8G7aE1jPwZz8LfT7cLrctAIlkgujgIEuXlfHm220UlyxB4OMFt6tniBvykm6IHDwclkAgIKFQSHRdF7vV19cnzc3NUlJSKl2/9IpuiAwZshrdkJPRoZQ8uDwooVDI9uAbZZqmNDQ0yJr6taIbIrohX6AbcunrY6ekoKBgVu78v+rp6ZG8vDw5fuqc6IYMa8CtfX0XWejzkZuba8szT6eioiJ8fj893ecBcpwAZiqF0+G8ydzR0cGrr21mcdGSSZu5nC4W35HPE48/SjAYzBjC5XSRTCQAuDn1BkUiEXr7+rlctGFyQ9Lkp85+9n++icdWVrLtna0ZQ1xTWgAATXPgya9Ibyqu5/CxZ1l55EtWraqdEYA2I/eUXZw4Sp9j955903tnBQDQshYyMDAwdwCp+GnuLy+bcd2070AmSsQ7Mbt3sX77QXsBdF3HSowxcaBmSo9YE1gOxYaNL1NYWGgvQHZ2Ni5N4w2fb0pPCmEgMcEn77bxw7ff8d7OD3E4HPYAeL1enJpGxW050zZ6UvxsPPszO3fsoGXduowB7PsKlGLj/ALeb2ubWZ1dAAA+l4dUIsnY2NjcACTFImlZZGVlzQ3A/pE4D1dXo5TKuMaWfWDMMvl0JMbuK8McemvvjGrTArjdbq6kklT/+mPaJh63m0dWrOCzLZvJy8uzD6ClpYXGxkays6c/oYsI7e3t1NTUcPToUWprazPamNICKKUyCgewLItwOIzf7yccDpOfn58RgAbgdLlIppIZBaVTXV0dIyMj169TKZlK4nS5rgOMFhWXEh0c5MKFC/87XNM0LMuiqqoKy7KorKyc1BePx4lFoyxadCfAKLohR3RDZE39WmloaBDTNGf1VNza2irBYIXEhk3RDTnBkCGrdUOkM3JRSkpKpampSXp7e20PjsVi0traKoFAQI589b3ohkjckBeuzoaGfKSg8fee33hl04tEznXh8/ttHc1i0SiBwCJe37qN5cFKgDO583hIwdXJeGiUXcBTAJFIFz3d5xkf/8sWAK/Hy113F3NvWTmapgGcERd1C25R/f/aM+PDUq80ngceAKb/B89Ml4EugT3z5/GBUioB8Dfm4WH5rGlF6gAAAABJRU5ErkJggg==";
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    const window = mainWindow;
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  });
+}
 const localOrigin = () => `http://127.0.0.1:${port}`;
 
 function reserveLoopbackPort() {
@@ -219,10 +232,11 @@ function startAutoUpdates() {
 }
 
 function createTray() {
-  const iconPath = path.join(__dirname, "../app-icon.svg");
-  const icon = nativeImage.createFromPath(iconPath);
+  // Electron nativeImage unterstützt PNG/JPEG und unter Windows zusätzlich ICO, aber kein SVG.
+  const icon = nativeImage.createFromBuffer(Buffer.from(TRAY_ICON_PNG_BASE64, "base64"));
   if (icon.isEmpty()) {
-    console.warn("FrozenRun-Tray-Symbol konnte nicht geladen werden:", iconPath);
+    console.error("FrozenRun-Tray-Symbol konnte nicht geladen werden; Schließen beendet die App statt sie unsichtbar zu verstecken.");
+    desktopSettings.closeToTray = false;
     return;
   }
   tray = new Tray(icon);
@@ -236,6 +250,7 @@ function createTray() {
 }
 
 app.whenReady().then(async () => {
+  if (!hasSingleInstanceLock) return;
   try {
     port = await reserveLoopbackPort();
     if (!port) throw new Error("Kein freier lokaler Port verfügbar");
