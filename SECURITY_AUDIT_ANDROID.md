@@ -1,0 +1,48 @@
+# FrozenRun Android Remote – Security Review
+
+Review date: 2026-12-17  
+Reviewed branch: `feature/android-remote-app` (baseline `292a77ec33bfe3a6fe3bbef56db49f7f52b8508d`)  
+Hardening branch: `feature/android-remote-hardening`
+
+## Scope and limits
+
+Static source review of the Android client, Android manifest/build configuration, Electron token bridge, remote HTTP API, Cloudflare Quick Tunnel setup, and GitHub Actions Android build. This is not a penetration test, malware scan, dependency/SBOM audit, or validation on a physical Android device.
+
+## Findings
+
+### Fixed on the hardening branch
+
+- **Bearer-token destination not restricted (high):** the Android client accepted any HTTPS hostname and sent its stored bearer token to that host. A malicious or mistyped server address could therefore receive the control token. The client now accepts only HTTPS hosts below `*.trycloudflare.com`, with no custom port, path, user-info, query, or fragment. The same validation is applied immediately before every API request, so previously saved invalid URLs are rejected too.
+
+### Open – release blockers / security work
+
+- **Quick Tunnel is not a production hosting mode (high):** Cloudflare documents Quick Tunnels as temporary development/testing tunnels; anyone who knows the generated URL can reach the tunnel endpoint. The bearer token remains mandatory, but a production deployment should use a named Cloudflare Tunnel and an explicit access policy, with the origin still bound to loopback. Do not treat the random URL as authentication.
+- **Renderer-to-token exposure / CSP (high):** Electron IPC intentionally returns the remote bearer token to the trusted local renderer for display on the remote-access page. The current HTML response helper does not set a Content-Security-Policy. Any script injection/XSS in the trusted renderer could potentially invoke the exposed preload bridge and retrieve the token. Add a strict CSP (prefer nonce/hash-based scripts), audit all HTML sinks, and reduce token exposure to a narrowly scoped, user-initiated IPC flow.
+- **Forwarded HTTPS header trust (medium):** the server considers a request secure when `X-Forwarded-Proto: https` is present. This is safe only when that header is set/overwritten by the trusted local tunnel proxy. Validate the proxy boundary and reject client-supplied forwarded headers where they can reach the origin directly.
+- **Android updater cannot yet be treated as a production update channel (high):** the current workflow creates a debug APK. Debug signing keys are not a stable release identity across independent CI runners, and Android requires an update APK to be signed by the same certificate as the installed app. A release signing key must be stored as protected GitHub Actions secrets and used for a release build. Do not publish the CI debug APK as an update.
+- **Android version code is fixed at 1 (medium):** the Gradle configuration currently has `versionCode = 1`. A production update pipeline must increment versionCode for every release; versionName comparison alone is not enough for Android package installation.
+- **EncryptedSharedPreferences is deprecated (low):** AndroidX marks this API deprecated in Security Crypto 1.1.0. The current app disables Android backup, which avoids the documented encrypted-preferences restore/key mismatch issue. Plan migration to direct Android Keystore-backed encryption with a migration path for existing saved credentials.
+- **Single shared desktop token (medium):** the same bearer token is used by all paired Android installations. Rotating it revokes all clients, but individual device revocation and per-device scopes are not available. Consider pairing with separately revocable device credentials and limiting sensitive operations.
+- **No physical-device / dynamic security validation yet:** TLS interception behavior, Android install/update behavior, app lifecycle, backup/restore, and actual Cloudflare header behavior have not been tested on a device.
+
+## Positive controls observed
+
+- Desktop server binds to `127.0.0.1`.
+- Desktop token is generated from 32 random bytes and stored using Electron `safeStorage`.
+- Android app requires HTTPS, disables cleartext traffic, and stores the access token in AndroidX encrypted preferences.
+- Remote API uses a separate bearer-token gate, constant-time token comparison, request-size limiting, and a narrow route allowlist.
+- Remote status strips Microsoft device-login codes and verification URLs.
+- APK download validates the GitHub asset URL and SHA-256 digest; Android's package installer also enforces signing-certificate continuity for updates.
+- Android manifest disables backup and the FileProvider is not exported.
+
+## External guidance consulted
+
+- Android Network Security Configuration and TLS guidance: https://developer.android.com/privacy-and-security/security-config and https://developer.android.com/privacy-and-security/security-ssl
+- Android encrypted preferences API deprecation: https://developer.android.com/reference/androidx/security/crypto/EncryptedSharedPreferences
+- Cloudflare Quick Tunnels: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/
+- OWASP MASVS Network and Authentication controls: https://mas.owasp.org/MASVS/08-MASVS-NETWORK/ and https://mas.owasp.org/MASVS/07-MASVS-AUTH/
+- OWASP Android app signing: https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0003/
+
+## Release policy
+
+Do not merge this branch into `main` or publish an Android APK until the release-signing workflow, monotonically increasing versionCode, and the high-priority renderer/token exposure review are resolved and CI/device tests pass.
