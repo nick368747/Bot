@@ -11,8 +11,17 @@ h1{margin-top:0;font-size:26px}p{color:#aab8d2}.key{width:100%;min-height:90px;p
 button,a{display:inline-block;margin:12px 8px 0 0;padding:11px 15px;border:0;border-radius:10px;background:#557ce8;color:white;font:inherit;font-weight:750;text-decoration:none;cursor:pointer}
 .muted{color:#8ea0bf;font-size:13px}.warning{padding:13px;border:1px solid #865d32;border-radius:12px;background:#392a1b;color:#ffdda9;margin-top:18px}
 #status{min-height:24px;color:#8ee0bb}.steps{padding-left:22px;color:#c5d2e8}
-</style></head>
-<body><main>
+.fr-global-shell{width:min(100%,1500px);min-height:100vh;margin:0 auto;padding:18px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}.fr-global-sidebar{position:sticky;top:18px;min-width:0;min-height:calc(100vh - 36px);padding:16px;border:1px solid #293957;border-radius:16px;background:#0d1527;display:flex;flex-direction:column;gap:14px}.fr-global-brand{font-weight:950;letter-spacing:.13em}.fr-global-nav{display:flex;flex-direction:column;gap:6px;min-width:0}.fr-global-nav a{display:block;min-width:0;padding:10px 11px;border:1px solid transparent;border-radius:10px;color:#b8c5e0;text-decoration:none;font-weight:750;line-height:1.35;overflow-wrap:anywhere}.fr-global-nav a:hover,.fr-global-nav a[aria-current=page]{background:#648dff20;border-color:#648dff;color:white}.fr-global-main{min-width:0;width:100%;display:flex;justify-content:center;padding:0}.fr-global-main main{width:min(720px,100%);margin:0}.fr-global-sidefoot{margin-top:auto;color:#8293b5;font-size:11px}@media(max-width:850px){body{display:block;padding:0}.fr-global-shell{display:block;padding:10px}.fr-global-sidebar{position:static;min-height:0;margin-bottom:12px;padding:10px}.fr-global-nav{flex-direction:row;overflow-x:auto}.fr-global-nav a{flex:0 0 auto;white-space:nowrap}.fr-global-sidefoot{display:none}.fr-global-main main{padding:18px}}</style></head>
+<body><div class="fr-global-shell"><aside class="fr-global-sidebar"><div class="fr-global-brand">FROZENRUN</div><nav class="fr-global-nav" aria-label="Hauptnavigation">
+<a href="/" >▦ Dashboard</a>
+<a href="/chat" >▤ Minecraft-Chat</a>
+<a href="/terminal" >⌁ Bot-Terminal</a>
+<a href="/developer" >⌘ Zugangsdaten</a>
+<a href="/world" >🌍 3D-Welt</a>
+<a href="/remote-access" aria-current="page">📱 Android-Fernzugriff</a>
+<a href="/#events">◷ Protokolle</a>
+<a href="/#discord">◉ Discord</a>
+</nav><div class="fr-global-sidefoot">Lokale Desktop-App · Sichere Verbindung</div></aside><div class="fr-global-main"><main>
 <h1>Android-Fernzugriff</h1>
 <p>Dieser zufällig erzeugte Schlüssel erlaubt deiner Android-App, FrozenRun zu überwachen und zu steuern. Er wird verschlüsselt auf diesem Windows-PC gespeichert und bleibt bei Neustarts gleich.</p><p>Lokales Tunnelziel: <code id="target">wird geladen …</code></p><p class="muted">Cloudflare Tunnel starten (cloudflared muss installiert sein):</p><div class="key" id="command">wird geladen …</div>
 <div id="key" class="key">Schlüssel wird sicher geladen …</div>
@@ -28,7 +37,7 @@ button,a{display:inline-block;margin:12px 8px 0 0;padding:11px 15px;border:0;bor
 <li>Der Android-Zugriff funktioniert ausschließlich über HTTPS.</li>
 </ol>
 <p class="muted">Die Android-App und der Tunnel sind noch in Entwicklung. Gib den Schlüssel erst in eine vertrauenswürdige FrozenRun-App ein.</p>
-</main>
+</main></div></div>
 <script nonce="__FROZENRUN_CSP_NONCE__">
 (async () => {
   const key = document.getElementById("key");
