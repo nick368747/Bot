@@ -6,6 +6,10 @@ const root = path.join(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const server = read("index.js");
 const dashboardUi = read("desktop/ui/index.html");
+const terminalUi = read("desktop/ui/terminal.html");
+if (/\.innerHTML\s*=/.test(terminalUi) || !terminalUi.includes("box.replaceChildren()") || !terminalUi.includes("message.textContent=String(event.message??\"\")")) {
+  throw new Error("Terminal event output must use safe DOM text nodes, not an HTML parser");
+}
 if (/\.innerHTML\s*=/.test(dashboardUi)) {
   throw new Error("Desktop dashboard must not parse dynamic event or Discord data as HTML");
 }
