@@ -44,10 +44,12 @@ class MainActivity : Activity() {
     private var baseUrl = ""
     private var accessToken = ""
     private var busy = false
+    @Volatile private var activityResumed = false
     private val refreshTask = object : Runnable {
         override fun run() {
+            if (!activityResumed) return
             if (accessToken.isNotBlank()) refreshStatus()
-            handler.postDelayed(this, 10_000)
+            if (activityResumed) handler.postDelayed(this, 10_000)
         }
     }
 
@@ -403,11 +405,13 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         // Poll only while the activity is visible; do not keep sending the bearer token in background.
+        activityResumed = true
         handler.removeCallbacks(refreshTask)
         handler.post(refreshTask)
     }
 
     override fun onPause() {
+        activityResumed = false
         handler.removeCallbacks(refreshTask)
         super.onPause()
     }
