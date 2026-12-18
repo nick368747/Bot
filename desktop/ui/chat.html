@@ -270,7 +270,7 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .nav a { transition: background .15s ease, border-color .15s ease, box-shadow .15s ease; }
 }
-</style>
+.fr-global-nav{display:flex;flex-direction:column;gap:6px;min-width:0}.fr-global-nav a{display:block;min-width:0;padding:10px 11px;border:1px solid transparent;border-radius:10px;color:#b8c5e0;text-decoration:none;font-weight:750;line-height:1.35;overflow-wrap:anywhere}.fr-global-nav a:hover,.fr-global-nav a[aria-current=page]{background:#648dff20;border-color:#648dff;color:white}.fr-global-nav a:focus-visible{outline:2px solid #648dff;outline-offset:2px}@media(max-width:850px){.fr-global-nav{flex-direction:row;overflow-x:auto;overflow-y:hidden}.fr-global-nav a{flex:0 0 auto;white-space:nowrap}}</style>
 </head>
 <body>
 <div class="shell">
@@ -280,15 +280,16 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
         <span class="logo">FR</span>
         <span><span class="brand-name">FROZENRUN</span><br><span class="brand-sub">BLOCK BANDE · CONTROL CENTER 4.0</span></span>
       </a>
-      <nav class="nav" aria-label="Hauptnavigation">
-        <a href="/">◈ Übersicht</a>
-        <a href="/chat" class="active" aria-current="page">▤ Chat &amp; Befehle</a>
-        <a href="/terminal">⌁ Bot-Terminal</a>
-        <a href="/developer">⌘ Zugangsdaten</a>
-        <a href="/#events">◷ Ereignisse</a>
-        <a href="/developer">⌘ Entwicklermodus</a>
-        <a href="/#discord">◉ Discord</a>
-      </nav>
+      <nav class="fr-global-nav" aria-label="Hauptnavigation">
+<a href="/" >▦ Dashboard</a>
+<a href="/chat" aria-current="page">▤ Minecraft-Chat</a>
+<a href="/terminal" >⌁ Bot-Terminal</a>
+<a href="/developer" >⌘ Zugangsdaten</a>
+<a href="/world" >🌍 3D-Welt</a>
+<a href="/remote-access" >📱 Android-Fernzugriff</a>
+<a href="/#events">◷ Protokolle</a>
+<a href="/#discord">◉ Discord</a>
+</nav>
     </header>
     <main>
       <header class="top">
