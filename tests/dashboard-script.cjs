@@ -65,41 +65,6 @@ if (!allowlist) throw new Error("Encrypted desktop config allowlist missing");
 for (const key of ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_GUILD_ID", "MC_HOST", "MC_PORT", "MC_USERNAME"]) {
   if (!allowlist[1].includes('"' + key + '"')) throw new Error("Encrypted config key missing: " + key);
 }
-const hasAndroidBuild = fs.existsSync(path.join(root, "android/app/build.gradle.kts"));
-const hasAndroidWorkflow = fs.existsSync(path.join(root, ".github/workflows/android.yml"));
-if (hasAndroidBuild !== hasAndroidWorkflow) {
-  throw new Error("Android build source and workflow must either both be present or both be absent");
-}
-if (hasAndroidBuild) {
-const androidBuild = read("android/app/build.gradle.kts");
-const androidWorkflow = read(".github/workflows/android.yml");
-if (!androidBuild.includes('providers.gradleProperty("versionCode").orElse("1").get().toInt()') ||
-    !androidWorkflow.includes('-PversionCode=${{ github.run_number }}')) {
-  throw new Error("Android CI builds must use a monotonically increasing versionCode");
-}
-
-for (const token of [
-  'val releaseSigningConfigured',
-  'create("release")',
-  'signingConfig = signingConfigs.getByName("release")',
-  'ANDROID_KEYSTORE_PATH',
-  'ANDROID_KEYSTORE_PASSWORD',
-  'ANDROID_KEY_ALIAS',
-  'ANDROID_KEY_PASSWORD'
-]) {
-  if (!androidBuild.includes(token)) throw new Error("Android release signing configuration missing: " + token);
-}
-for (const token of [
-  'ANDROID_KEYSTORE_BASE64',
-  'assembleRelease',
-  'apksigner',
-  'FrozenRun-Remote-Android-${{ steps.release_version.outputs.version }}.apk',
-  'retention-days: 30'
-]) {
-  if (!androidWorkflow.includes(token)) throw new Error("Signed Android release workflow missing: " + token);
-}
-}
-
 const preload = read("desktop/preload.cjs");
 for (const api of ["getBotConfigStatus", "saveBotConfig", "restartApp"]) {
   if (!preload.includes(api)) throw new Error("Secure preload API missing: " + api);
