@@ -23,11 +23,17 @@ for (const removed of ["PUBLIC_URL", "RENDER_EXTERNAL_URL", "/api/guest/status",
 for (const route of ['/terminal', '/chat', '/developer', '/remote-access']) {
   if (!server.includes('url === "' + route + '"')) throw new Error("Missing desktop route: " + route);
 }
+if (!server.includes("const windowLinks=[['/chat','▤ Minecraft-Chat'],['/terminal','⌁ Bot-Terminal'],['/developer','⌘ Zugangsdaten'],['/world','🌍 3D-Welt'],['/remote-access','📱 Android-Fernzugriff']]")) {
+  throw new Error("Desktop sidebar must expose every standalone window");
+}
+for (const token of ["fr-accent","fr-sidebar-width","fr-font-scale","fr-radius","frozenrun.accent","frozenrun.sidebarWidth","frozenrun.fontScale","frozenrun.radius","matchMedia('(prefers-color-scheme: light)')"]) {
+  if (!server.includes(token)) throw new Error("Customizable desktop appearance is missing: " + token);
+}
 for (const [file, required] of [
   ["desktop/ui/index.html", ["/terminal", "/developer", "settingsNav", "eventSearch", "eventTypeFilter", "applyEventFilters", "metricsPollTimer", "startMetricsPolling"]],
-  ["desktop/ui/chat.html", ["lastChatSignature", "wasNearBottom", "/terminal", "/developer"]],
-  ["desktop/ui/developer.html", ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "MC_HOST", "saveBotConfig", "/terminal"]],
-  ["desktop/ui/terminal.html", ["LIVE BOT-KONSOLE", "/api/minecraft/command", "/api/minecraft/start", "/api/minecraft/stop", "/api/status"]]
+  ["desktop/ui/chat.html", ["lastChatSignature", "wasNearBottom", "/terminal", "/developer", "/world", "/remote-access", "fr-global-nav"]],
+  ["desktop/ui/developer.html", ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "MC_HOST", "saveBotConfig", "/terminal", "/world", "/remote-access", "fr-global-nav"]],
+  ["desktop/ui/terminal.html", ["LIVE BOT-KONSOLE", "/api/minecraft/command", "/api/minecraft/start", "/api/minecraft/stop", "/api/status", "/world", "/remote-access", "fr-global-nav"]]
 ]) {
   const html = read(file);
   if (file === "desktop/ui/index.html" && /guestMode|guest-banner|guestBanner|\/api\/guest/.test(html)) {
