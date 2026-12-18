@@ -193,9 +193,15 @@ class MainActivity : Activity() {
         executor.execute {
             try {
                 val result = api(path, method, body)
-                runOnUiThread { busy = false; onSuccess(result) }
+                runOnUiThread {
+                    busy = false
+                    if (activityResumed && !isFinishing) onSuccess(result)
+                }
             } catch (e: Exception) {
-                runOnUiThread { busy = false; statusView.text = "Fehler: ${e.message}" }
+                runOnUiThread {
+                    busy = false
+                    if (activityResumed && !isFinishing) statusView.text = "Fehler: ${e.message}"
+                }
             }
         }
     }
