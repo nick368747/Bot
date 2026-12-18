@@ -90,7 +90,20 @@ function toast(message,bad=false){const e=document.createElement("div");e.classN
 async function api(url,body){const r=await fetch(url,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:body===undefined?{}:{"Content-Type":"application/json",...(url==="/api/minecraft/auth"?{"X-FrozenRun-Confirm":"yes"}:{})},body:body===undefined?undefined:JSON.stringify(body)});if(r.status===401){location.href="/login";throw Error("Sitzung abgelaufen")}const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw Error(d.error||"Anfrage fehlgeschlagen");return d}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
-function renderEvents(events){const list=$("eventList"),items=(Array.isArray(events)?events:[]).slice(-100).reverse();list.innerHTML=items.length?items.map(e=>{const type=e.type==="error"?"error":e.type==="success"?"success":"info";const time=new Date(e.time);const label=Number.isFinite(time.getTime())?time.toLocaleTimeString("de-DE"):"—";return '<div class="event '+type+'" data-event-type="'+type+'"><span class="event-time">'+label+'</span><span>'+esc(e.message)+'</span></div>'}).join(""):'<div class="empty">Noch keine Ereignisse.</div>';applyEventFilters()}
+function renderEvents(events){
+  const list=$("eventList"),items=(Array.isArray(events)?events:[]).slice(-100).reverse();
+  list.replaceChildren();
+  if(!items.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Noch keine Ereignisse.";list.append(empty);}
+  for(const event of items){
+    const type=event.type==="error"?"error":event.type==="success"?"success":"info";
+    const time=new Date(event.time);
+    const row=document.createElement("div");row.className="event "+type;row.dataset.eventType=type;
+    const timeNode=document.createElement("span");timeNode.className="event-time";timeNode.textContent=Number.isFinite(time.getTime())?time.toLocaleTimeString("de-DE"):"—";
+    const message=document.createElement("span");message.textContent=String(event.message??"");
+    row.append(timeNode,message);list.append(row);
+  }
+  applyEventFilters();
+}
 function applyEventFilters(){const query=$("eventSearch").value.trim().toLocaleLowerCase("de-DE"),type=$("eventTypeFilter").value;const rows=[...$("eventList").querySelectorAll(".event")];let visible=0;for(const row of rows){const matchesType=type==="all"||row.dataset.eventType===type;const matchesText=!query||row.textContent.toLocaleLowerCase("de-DE").includes(query);row.hidden=!(matchesType&&matchesText);if(!row.hidden)visible++}$("eventCount").textContent=visible+" / "+rows.length+" Ereignisse";$("eventFilterEmpty").hidden=rows.length===0||visible!==0}
 
 function render(d){const on=!!d.online,starting=!!d.starting,label=on?"ONLINE":starting?"VERBINDET":"OFFLINE";const botToggle=$("botToggle"),runToggle=$("runToggle");if(botToggle){botToggle.dataset.action=on||starting?"/api/minecraft/stop":"/api/minecraft/start";botToggle.textContent=on||starting?"■ Bot ausschalten":"▶ Bot einschalten";botToggle.className="btn "+(on||starting?"danger":"primary");botToggle.disabled=starting}if(runToggle){runToggle.dataset.action=d.running?"/api/minecraft/stoprun":"/api/minecraft/run";runToggle.textContent=d.running?"Ⅱ Laufmodus ausschalten":"➜ Laufmodus einschalten";runToggle.className="btn "+(d.running?"danger":"primary")}const a=d.auth||{};const authState=$("mcAuthState"),authHelp=$("mcAuthHelp"),authCode=$("mcAuthCode"),authLink=$("mcAuthLink"),authButton=$("mcAuthButton");if(authState&&authHelp&&authCode&&authLink&&authButton){const state=a.status||(on?"ready":"idle");authState.textContent=state==="ready"?"ANGEMELDET":state==="waiting"?"BESTÄTIGUNG AUSSTEHEND":state==="starting"?"WIRD GESTARTET":state==="error"?"FEHLER":"NICHT ANGEMELDET";authState.className="tag "+(state==="ready"?"online":state==="error"?"offline":"");authHelp.textContent=state==="ready"?"Microsoft-/Xbox-Konto ist angemeldet. Du kannst den Minecraft-Bot jetzt separat starten.":state==="waiting"?"Öffne die Microsoft-Geräteanmeldung und gib den angezeigten Code ein. Danach wird der Status automatisch aktualisiert.":state==="starting"?"Microsoft-Anmeldung wird vorbereitet…":state==="error"?(a.error||"Anmeldung fehlgeschlagen. Bitte erneut versuchen."):"Noch keine Microsoft-Anmeldung gestartet. Dieser Schritt verbindet den Bot noch nicht mit dem Minecraft-Server.";authCode.textContent=a.userCode||"";authLink.style.display=state==="waiting"?"inline":"none";authLink.href="https://microsoft.com/devicelogin";authButton.disabled=state==="starting"||state==="waiting";authButton.textContent=state==="ready"?"✓ Microsoft-Konto angemeldet":state==="waiting"?"Warte auf Microsoft-Bestätigung…":"🔑 Microsoft-Konto anmelden";}$("status").textContent=label;$("statusHint").textContent=on?"Minecraft ist verbunden":starting?"Verbindung wird aufgebaut":"Wartet auf manuellen Start";$("statePill").textContent="● "+label;$("statePill").className="tag "+(on?"online":"offline");$("connectionTag").textContent=on?"● MINECRAFT VERBUNDEN":starting?"● VERBINDET":"● MANUELLER MODUS";$("uptime").textContent=d.uptime||"00:00:00";const u=d.uptimeOverview||{};const fmt=v=>{const s=Math.max(0,Math.floor(v||0)),days=Math.floor(s/86400),hours=Math.floor(s%86400/3600),mins=Math.floor(s%3600/60);return days?days+" T. "+hours+" Std.":hours+" Std. "+mins+" Min."};for(const [k,id] of [["week","Week"],["month","Month"],["year","Year"]]){const v=u[k]||{};const value=fmt(v.onlineSeconds);const el=$("uptime"+id),pct=$("uptime"+id+"Pct");if(el)el.textContent=value;if(pct)pct.textContent=(Number(v.percentage)||0).toFixed(1).replace(".",",")+" % online";}$("money").textContent=d.moneyFormatted||"0 $";$("coords").textContent=d.coordinatesFormatted||"0, 0, 0";$("player").textContent=d.username||"—";$("server").textContent=d.host||"—";$("port").textContent=d.port??"—";$("rotation").textContent=on?(d.coordinatesFormatted||"—"):"Nicht verbunden";$("auth").textContent=d.auth?.method||d.auth?.status||"Microsoft / Xbox";$("running").textContent=d.running?"Aktiv":"Aus";$("error").textContent=d.error||"Keiner";const events=d.events||[];renderEvents(events);$("sync").textContent="Status aktualisiert · "+new Date().toLocaleTimeString("de-DE");$("updated").textContent=new Date().toLocaleTimeString("de-DE")}
@@ -104,7 +117,41 @@ document.querySelector(".actions").addEventListener("click",e=>{const b=e.target
 $("refresh").addEventListener("click",()=>{refresh();toast("Status wird aktualisiert")});$("logout").addEventListener("click",async()=>{try{await api("/api/logout",{})}catch{}location.href="/login"});
 $("commandForm").addEventListener("submit",async e=>{e.preventDefault();const input=$("commandInput");let command=input.value.trim();if(!command)return;if(!command.startsWith("/"))command="/"+command;try{await api("/api/minecraft/command",{command});input.value="";toast("Befehl ausgeführt");await refresh()}catch(err){toast(err.message,true)}});
 $("moneyForm").addEventListener("submit",async e=>{e.preventDefault();const input=$("moneyInput");if(!input.value.trim())return;try{await api("/api/minecraft/pay",{amount:input.value});input.value="";toast("Überweisung ausgelöst");await refresh()}catch(err){toast(err.message,true)}});
-async function refreshDiscord(){try{const d=await api("/api/discord/status");$("discordDot").className="discord-dot "+(d.connected?"online":"offline");$("discordConnection").textContent=d.connected?"Discord verbunden":"Discord nicht verbunden";$("discordBotName").textContent=d.bot||"";$("discordOverall").textContent=d.connected?"VERBUNDEN":"OFFLINE";$("discordOverall").className="tag "+(d.connected?"online":"offline");const labels={chat:"Minecraft-Chat",dashboard:"Steuerung",logs:"Meldungen"};$("discordChannels").innerHTML=(d.channels||[]).map(c=>'<div class="discord-channel"><div class="discord-channel-head"><strong>'+esc(labels[c.key]||c.label)+'</strong></div><div class="discord-channel-state"><span class="tag '+(c.reachable?"online":"offline")+'">'+(c.reachable?"✓ ERREICHBAR":c.configured?"⚠ PRÜFEN":"✕ FEHLT")+'</span></div><small class="discord-channel-name">'+esc(c.name||c.error||"Nicht konfiguriert")+'</small>'+(c.error?'<small class="discord-channel-note error-note">'+esc(c.error)+'</small>':'<small class="discord-channel-note">Kanal kann vom Bot erreicht werden.</small>')+'<div class="discord-actions"><button class="btn" data-discord-test="'+esc(c.key)+'" '+(!c.configured||!d.connected?'disabled':'')+'>✉ Testnachricht</button></div></div>').join("");}catch(e){$("discordConnection").textContent=e.message;$("discordDot").className="discord-dot offline";$("discordOverall").textContent="FEHLER";$("discordOverall").className="tag offline"}}
+async function refreshDiscord(){
+  try{
+    const d=await api("/api/discord/status");
+    $("discordDot").className="discord-dot "+(d.connected?"online":"offline");
+    $("discordConnection").textContent=d.connected?"Discord verbunden":"Discord nicht verbunden";
+    $("discordBotName").textContent=d.bot||"";
+    $("discordOverall").textContent=d.connected?"VERBUNDEN":"OFFLINE";
+    $("discordOverall").className="tag "+(d.connected?"online":"offline");
+    const labels={chat:"Minecraft-Chat",dashboard:"Steuerung",logs:"Meldungen"};
+    const channels=Array.isArray(d.channels)?d.channels:[];
+    const container=$("discordChannels");container.replaceChildren();
+    for(const channel of channels){
+      const key=["chat","dashboard","logs"].includes(channel.key)?channel.key:"";
+      const card=document.createElement("div");card.className="discord-channel";
+      const head=document.createElement("div");head.className="discord-channel-head";
+      const title=document.createElement("strong");title.textContent=labels[key]||String(channel.label||"Discord-Kanal");head.append(title);
+      const state=document.createElement("div");state.className="discord-channel-state";
+      const tag=document.createElement("span");tag.className="tag "+(channel.reachable?"online":"offline");
+      tag.textContent=channel.reachable?"✓ ERREICHBAR":channel.configured?"⚠ PRÜFEN":"✕ FEHLT";state.append(tag);
+      const name=document.createElement("small");name.className="discord-channel-name";name.textContent=String(channel.name||channel.error||"Nicht konfiguriert");
+      const note=document.createElement("small");note.className="discord-channel-note"+(channel.error?" error-note":"");
+      note.textContent=channel.error?String(channel.error):"Kanal kann vom Bot erreicht werden.";
+      const actions=document.createElement("div");actions.className="discord-actions";
+      const button=document.createElement("button");button.className="btn";button.textContent="✉ Testnachricht";
+      button.disabled=!channel.configured||!d.connected||!key;
+      if(key)button.dataset.discordTest=key;
+      actions.append(button);card.append(head,state,name,note,actions);container.append(card);
+    }
+  }catch(e){
+    $("discordConnection").textContent=e.message;
+    $("discordDot").className="discord-dot offline";
+    $("discordOverall").textContent="FEHLER";
+    $("discordOverall").className="tag offline";
+  }
+}
 async function sendDiscordTest(channel,button){if(button)button.disabled=true;try{const d=await api("/api/discord/test",{channel});toast(d.message||"Testnachricht gesendet");await refreshDiscord()}catch(e){toast(e.message,true)}finally{if(button)button.disabled=false}}
 $("discordRefresh").addEventListener("click",refreshDiscord);$("discordTestAll").addEventListener("click",async()=>{const b=$("discordTestAll");b.disabled=true;let ok=0,fail=[];for(const key of ["chat","dashboard","logs"]){try{await api("/api/discord/test",{channel:key});ok++}catch(e){fail.push(key+": "+e.message)}}toast(ok+" Testnachricht(en) gesendet"+(fail.length?"; Fehler: "+fail.join(" | "):""),fail.length>0);b.disabled=false;await refreshDiscord()});$("discordChannels").addEventListener("click",e=>{const b=e.target.closest("[data-discord-test]");if(b)sendDiscordTest(b.dataset.discordTest,b)});refreshDiscord();
 refresh();
