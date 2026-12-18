@@ -5,16 +5,16 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const server = read("index.js");
-const dashboardUi = read("desktop/ui/index.html");
+const dashboardSecurityUi = read("desktop/ui/index.html");
 const terminalUi = read("desktop/ui/terminal.html");
 if (/\.innerHTML\s*=/.test(terminalUi) || !terminalUi.includes("box.replaceChildren()") || !terminalUi.includes("message.textContent=String(event.message??\"\")")) {
   throw new Error("Terminal event output must use safe DOM text nodes, not an HTML parser");
 }
-if (/\.innerHTML\s*=/.test(dashboardUi)) {
+if (/\.innerHTML\s*=/.test(dashboardSecurityUi)) {
   throw new Error("Desktop dashboard must not parse dynamic event or Discord data as HTML");
 }
 for (const token of ["list.replaceChildren()", "message.textContent=String(event.message??\"\")", "container.replaceChildren()", "title.textContent=labels[key]||String(channel.label||\"Discord-Kanal\")", "button.dataset.discordTest=key"]) {
-  if (!dashboardUi.includes(token)) throw new Error("Safe dashboard DOM rendering is missing: " + token);
+  if (!dashboardSecurityUi.includes(token)) throw new Error("Safe dashboard DOM rendering is missing: " + token);
 }
 if (!server.includes('const HOST = "127.0.0.1"')) throw new Error("Desktop server must bind to loopback only");
 for (const removed of ["PUBLIC_URL", "RENDER_EXTERNAL_URL", "/api/guest/status", 'url === "/gast"', 'setName("webseite")']) {
