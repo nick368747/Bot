@@ -55,7 +55,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildUi()
         loadSaved()
-        handler.post(refreshTask)
     }
 
     private fun buildUi() {
@@ -399,6 +398,18 @@ class MainActivity : Activity() {
                 runOnUiThread { statusView.text = "Update fehlgeschlagen: ${e.message}" }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Poll only while the activity is visible; do not keep sending the bearer token in background.
+        handler.removeCallbacks(refreshTask)
+        handler.post(refreshTask)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(refreshTask)
+        super.onPause()
     }
 
     override fun onDestroy() {
