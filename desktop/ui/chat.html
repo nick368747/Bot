@@ -475,6 +475,8 @@ function render(data) {
   lastChatSignature = signature;
 }
 
+$("chatFilter").addEventListener("input", () => { lastChatSignature = null; refresh(); });
+
 async function refresh() {
   if (refreshing || document.hidden) return;
   refreshing = true;
