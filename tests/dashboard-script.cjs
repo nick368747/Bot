@@ -30,10 +30,12 @@ for (const token of ["fr-accent","fr-sidebar-width","fr-font-scale","fr-radius",
   if (!server.includes(token)) throw new Error("Customizable desktop appearance is missing: " + token);
 }
 for (const [file, required] of [
-  ["desktop/ui/index.html", ["/terminal", "/developer", "settingsNav", "eventSearch", "eventTypeFilter", "applyEventFilters", "metricsPollTimer", "startMetricsPolling"]],
+  ["desktop/ui/index.html", ["/terminal", "/developer", "/world", "/remote-access", "settingsNav", "eventSearch", "eventTypeFilter", "applyEventFilters", "metricsPollTimer", "startMetricsPolling", "accentSetting", "sidebarWidthSetting", "fontScaleSetting", "radiusSetting"]],
   ["desktop/ui/chat.html", ["lastChatSignature", "wasNearBottom", "/terminal", "/developer", "/world", "/remote-access", "fr-global-nav"]],
   ["desktop/ui/developer.html", ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "MC_HOST", "saveBotConfig", "/terminal", "/world", "/remote-access", "fr-global-nav"]],
-  ["desktop/ui/terminal.html", ["LIVE BOT-KONSOLE", "/api/minecraft/command", "/api/minecraft/start", "/api/minecraft/stop", "/api/status", "/world", "/remote-access", "fr-global-nav"]]
+  ["desktop/ui/terminal.html", ["LIVE BOT-KONSOLE", "/api/minecraft/command", "/api/minecraft/start", "/api/minecraft/stop", "/api/status", "/world", "/remote-access", "fr-global-nav"]],
+  ["desktop/ui/world.html", ["3D Weltansicht", "/api/view", "/remote-access", "fr-global-nav"]],
+  ["desktop/ui/remote-access.html", ["getRemoteAccessInfo", "/world", "/chat", "fr-global-nav", "aria-current"]]
 ]) {
   const html = read(file);
   if (file === "desktop/ui/index.html" && /guestMode|guest-banner|guestBanner|\/api\/guest/.test(html)) {
