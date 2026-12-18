@@ -6,6 +6,21 @@ Native Android companion app for the FrozenRun Windows desktop process.
 
 The GitHub Actions workflow `.github/workflows/android.yml` builds a debug APK with Gradle 8.9 and Java 17. The artifact is named `FrozenRun-Remote-Android-debug`. It is an installable test APK, not yet a signed Play Store/release build.
 
+## Signed release builds
+
+The workflow supports a signed release APK only on an `android-vX.Y.Z` tag or an explicit manual workflow run with `build_release=true`. It uploads an artifact; it does **not** publish a GitHub Release.
+
+Configure these repository Actions secrets before using the release path:
+
+- `ANDROID_KEYSTORE_BASE64`: base64-encoded contents of the long-term Android release keystore.
+- `ANDROID_KEYSTORE_PASSWORD`: keystore password.
+- `ANDROID_KEY_ALIAS`: key alias inside the keystore.
+- `ANDROID_KEY_PASSWORD`: private-key password.
+
+Create and back up the keystore securely outside GitHub. Never commit it, upload it to the repository, or paste it into chat. Keep the same keystore and key for every future update; losing or changing it prevents Android from accepting updates over the installed release app. The CI debug APK is signed with a different temporary key and must be uninstalled before installing the first release-signed APK (app data will be lost).
+
+A tag such as `android-v1.0.1` supplies the APK version name; the workflow run number supplies the increasing Android `versionCode`. The output APK filename follows the updater's expected pattern `FrozenRun-Remote-Android-1.0.1.apk`. No release is published automatically.
+
 ## First connection
 
 1. Start the installed FrozenRun Windows desktop app.
