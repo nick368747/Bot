@@ -10,6 +10,9 @@ import android.os.Looper
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
 import androidx.core.content.FileProvider
 import android.widget.Button
 import android.widget.EditText
@@ -60,55 +63,212 @@ class MainActivity : Activity() {
     }
 
     private fun buildUi() {
+        val page = 0xFF080D18.toInt()
+        val panel = 0xFF111C2E.toInt()
+        val panelRaised = 0xFF192840.toInt()
+        val accent = 0xFF65E0B5.toInt()
+        val muted = 0xFF9AABC4.toInt()
+        val white = 0xFFF3F7FF.toInt()
+
+        fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+        fun rounded(color: Int, radius: Int = 18): GradientDrawable =
+            GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = dp(radius).toFloat()
+            }
+        fun text(value: String, size: Float, color: Int = white, bold: Boolean = false): TextView =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(typeface, Typeface.BOLD)
+                includeFontPadding = false
+            }
+        fun gap(height: Int) = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(1, dp(height))
+        }
+        fun sectionCard(): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(17), dp(18), dp(18))
+            background = rounded(panel)
+            elevation = dp(2).toFloat()
+        }
+        fun field(hintText: String, secret: Boolean = false): EditText =
+            EditText(this).apply {
+                hint = hintText
+                textSize = 14f
+                setTextColor(white)
+                setHintTextColor(muted)
+                setSingleLine(true)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = rounded(panelRaised, 12)
+                if (secret) {
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                } else {
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_VARIATION_URI
+                }
+            }
+        fun actionButton(
+            title: String,
+            color: Int = panelRaised,
+            titleColor: Int = white,
+            action: () -> Unit
+        ): Button = Button(this).apply {
+            text = title
+            textSize = 13f
+            isAllCaps = false
+            setTextColor(titleColor)
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = rounded(color, 12)
+            minHeight = dp(48)
+            stateListAnimator = null
+            setOnClickListener { action() }
+        }
+        fun cardTitle(title: String, subtitle: String? = null): LinearLayout =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(title, 17f, white, true))
+                if (subtitle != null) {
+                    addView(gap(5))
+                    addView(text(subtitle, 12f, muted))
+                }
+            }
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 28, 22, 22)
-            setBackgroundColor(0xFF080D1B.toInt())
+            setBackgroundColor(page)
         }
-        val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        fun label(text: String, size: Float = 15f): TextView = TextView(this).apply {
-            this.text = text; textSize = size; setTextColor(0xFFF3F6FF.toInt())
-            setPadding(0, 10, 0, 8)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(dp(18), dp(22), dp(18), dp(28))
         }
-        fun field(hint: String, secret: Boolean = false): EditText = EditText(this).apply {
-            this.hint = hint; setTextColor(0xFFF3F6FF.toInt()); setHintTextColor(0xFF91A1BF.toInt())
-            setSingleLine(true); setPadding(12, 8, 12, 8)
-            setBackgroundColor(0xFF17233B.toInt())
-            if (secret) inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
-        fun button(text: String, action: () -> Unit): Button = Button(this).apply {
-            this.text = text; setOnClickListener { action() }
+
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        content.addView(label("FROZENRUN REMOTE", 23f))
-        content.addView(label("Sichere Fernsteuerung über HTTPS."))
+        val logo = TextView(this).apply {
+            text = "FR"
+            textSize = 17f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(page)
+            gravity = Gravity.CENTER
+            background = rounded(accent, 14)
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        }
+        brand.addView(logo)
+        val brandText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), 0, 0, 0)
+            addView(text("FROZENRUN", 20f, white, true))
+            addView(gap(3))
+            addView(text("REMOTE CONTROL", 10f, muted, true))
+        }
+        brand.addView(brandText)
+        content.addView(brand)
+        content.addView(gap(24))
+        content.addView(text("Dein Server. Deine Kontrolle.", 23f, white, true))
+        content.addView(gap(6))
+        content.addView(text("Minecraft bequem und sicher fernsteuern.", 13f, muted))
+        content.addView(gap(22))
+
+        val connectionCard = sectionCard()
+        connectionCard.addView(cardTitle("Verbindung", "HTTPS-Verbindung zu deinem FrozenRun-Server"))
+        connectionCard.addView(gap(17))
+        connectionCard.addView(text("SERVER-ADRESSE", 10f, muted, true))
+        connectionCard.addView(gap(7))
         urlInput = field("https://dein-tunnel.trycloudflare.com")
-        tokenInput = field("Fernzugriffsschlüssel", true)
-        content.addView(label("Server-Adresse"))
-        content.addView(urlInput)
-        content.addView(label("Fernzugriffsschlüssel"))
-        content.addView(tokenInput)
-        content.addView(button("Verbinden und speichern") { saveAndConnect() })
-        statusView = label("Nicht verbunden", 17f)
-        statusView.setTypeface(null, Typeface.BOLD)
-        content.addView(statusView)
-        metricsView = label("Noch keine Messwerte")
-        content.addView(metricsView)
-        content.addView(label("Letzte Ereignisse"))
-        eventsView = label("Noch keine Ereignisse", 13f)
-        content.addView(eventsView)
-        content.addView(button("Status aktualisieren") { refreshStatus() })
-        content.addView(button("Minecraft starten") { postAction("start") })
-        content.addView(button("Minecraft stoppen") { postAction("stop") })
-        content.addView(button("Neu verbinden") { postAction("reconnect") })
-        content.addView(label("Minecraft-Befehl ( / wird automatisch ergänzt )"))
+        connectionCard.addView(urlInput, LinearLayout.LayoutParams(-1, dp(50)))
+        connectionCard.addView(gap(13))
+        connectionCard.addView(text("FERNZUGRIFFSSCHLÜSSEL", 10f, muted, true))
+        connectionCard.addView(gap(7))
+        tokenInput = field("Dein geheimer Zugriffsschlüssel", true)
+        connectionCard.addView(tokenInput, LinearLayout.LayoutParams(-1, dp(50)))
+        connectionCard.addView(gap(15))
+        connectionCard.addView(actionButton("Verbinden und sicher speichern", accent, page) {
+            saveAndConnect()
+        }, LinearLayout.LayoutParams(-1, dp(50)))
+        content.addView(connectionCard)
+        content.addView(gap(16))
+
+        val statusCard = sectionCard()
+        statusCard.addView(cardTitle("Serverstatus", "Live-Übersicht deiner Verbindung"))
+        statusCard.addView(gap(14))
+        statusView = text("Noch nicht verbunden", 19f, muted, true)
+        statusCard.addView(statusView)
+        statusCard.addView(gap(10))
+        metricsView = text("Verbinde dich, um Spieler, Server und Auslastung zu sehen.", 13f, muted)
+        statusCard.addView(metricsView)
+        statusCard.addView(gap(14))
+        statusCard.addView(actionButton("Status aktualisieren", panelRaised) {
+            refreshStatus()
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        content.addView(statusCard)
+        content.addView(gap(16))
+
+        val controlsCard = sectionCard()
+        controlsCard.addView(cardTitle("Serversteuerung", "Aktionen werden direkt an deinen Server gesendet"))
+        controlsCard.addView(gap(14))
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val startButton = actionButton("▶ Start", 0xFF174638.toInt(), accent) { postAction("start") }
+        val stopButton = actionButton("■ Stop", 0xFF482532.toInt(), 0xFFFFA9B7.toInt()) { postAction("stop") }
+        val reconnectButton = actionButton("↻ Neu", panelRaised) { postAction("reconnect") }
+        val itemParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+            marginEnd = dp(6)
+        }
+        controls.addView(startButton, itemParams)
+        controls.addView(stopButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+            marginStart = dp(3); marginEnd = dp(3)
+        })
+        controls.addView(reconnectButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+            marginStart = dp(6)
+        })
+        controlsCard.addView(controls)
+        content.addView(controlsCard)
+        content.addView(gap(16))
+
+        val commandCard = sectionCard()
+        commandCard.addView(cardTitle("Minecraft-Konsole", "Sende einen Chat-Text oder Serverbefehl"))
+        commandCard.addView(gap(13))
         chatInput = field("z. B. /spawn")
-        content.addView(chatInput)
-        content.addView(button("Senden") { sendChat() })
-        content.addView(button("Nach Updates suchen") { checkUpdates() })
-        content.addView(label("Hinweis: Der Cloudflare Quick Tunnel kann nach einem Neustart eine neue Adresse erhalten. Dann hier die Server-Adresse aktualisieren.", 12f))
+        commandCard.addView(chatInput, LinearLayout.LayoutParams(-1, dp(50)))
+        commandCard.addView(gap(11))
+        commandCard.addView(actionButton("Befehl senden", accent, page) {
+            sendChat()
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+        content.addView(commandCard)
+        content.addView(gap(16))
+
+        val eventsCard = sectionCard()
+        eventsCard.addView(cardTitle("Letzte Ereignisse", "Aktuelle Meldungen deines Servers"))
+        eventsCard.addView(gap(12))
+        eventsView = text("Noch keine Ereignisse", 12f, muted)
+        eventsView.setLineSpacing(dp(5).toFloat(), 1f)
+        eventsCard.addView(eventsView)
+        content.addView(eventsCard)
+        content.addView(gap(16))
+
+        val updateCard = sectionCard()
+        updateCard.addView(cardTitle("App aktuell halten", "Prüfe, ob eine neue Version verfügbar ist"))
+        updateCard.addView(gap(12))
+        updateCard.addView(actionButton("Nach Updates suchen", panelRaised) {
+            checkUpdates()
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+        content.addView(updateCard)
+        content.addView(gap(15))
+        content.addView(text(
+            "Tipp: Die Adresse eines Cloudflare Quick Tunnels kann sich nach einem Neustart ändern.",
+            11f, muted
+        ))
+
         scroll.addView(content)
-        root.addView(scroll)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         setContentView(root)
     }
 
