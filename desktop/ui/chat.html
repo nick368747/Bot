@@ -124,6 +124,10 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
   gap: 10px;
   margin-bottom: 12px;
 }
+.chat-tools { display:flex; align-items:center; gap:8px; min-width:0; margin:0 0 10px; }
+.chat-tools input { min-width:0; flex:1; padding:10px 12px; border:1px solid #334565; border-radius:10px; outline:none; background:#080f1f; color:white; font:inherit; }
+.chat-tools input:focus { border-color:var(--blue); box-shadow:0 0 0 3px #5c8dff20; }
+.chat-count { flex:0 0 auto; color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
 .feed {
   display: flex;
   height: min(62vh, 680px);
@@ -303,6 +307,7 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
       <div class="layout">
         <section class="panel" aria-label="Minecraft Chat">
           <div class="panel-heading"><strong>Live Chat-Verlauf</strong><span class="pill">LIVE</span></div>
+          <div class="chat-tools"><input id="chatFilter" type="search" maxlength="100" placeholder="Chat nach Spieler oder Nachricht durchsuchen…" aria-label="Chatverlauf durchsuchen"><span class="chat-count" id="chatCount" aria-live="polite">0 Nachrichten</span></div>
           <div class="feed" id="feed" role="log" aria-live="polite" aria-relevant="additions text">
             <div class="empty">Lade Chatverlauf…</div>
           </div>
@@ -409,8 +414,11 @@ function render(data) {
   $("server").textContent = (data.host || "—") + ":" + (data.port || "—");
   $("uptime").textContent = data.uptime || "00:00:00";
 
-  const messages = Array.isArray(data.chat) ? data.chat.slice(-100) : [];
-  const signature = messages.map(message => [
+  const allMessages = Array.isArray(data.chat) ? data.chat.slice(-100) : [];
+  const query = $("chatFilter").value.trim().toLocaleLowerCase("de-DE");
+  const messages = query ? allMessages.filter(message => `${message?.source ?? ""} ${message?.message ?? ""}`.toLocaleLowerCase("de-DE").includes(query)) : allMessages;
+  $("chatCount").textContent = query ? `${messages.length} / ${allMessages.length} Nachrichten` : `${allMessages.length} Nachrichten`;
+  const signature = query + "\u001d" + messages.map(message => [
     message?.time ?? "", message?.source ?? "", message?.message ?? ""
   ].join("\u001f")).join("\u001e");
   if (signature === lastChatSignature) return;
@@ -424,7 +432,7 @@ function render(data) {
   if (!messages.length) {
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent = "Noch keine Minecraft-Nachrichten empfangen.";
+    empty.textContent = query ? "Keine passenden Chat-Nachrichten gefunden." : "Noch keine Minecraft-Nachrichten empfangen.";
     fragment.appendChild(empty);
   } else {
     for (const message of messages) {
