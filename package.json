@@ -50,9 +50,7 @@
       "target": [
         {
           "target": "nsis",
-          "arch": [
-            "x64"
-          ]
+          "arch": ["x64"]
         }
       ],
       "artifactName": "FrozenRun-Setup-${version}.${ext}"
@@ -72,9 +70,7 @@
       }
     ],
     "npmRebuild": true,
-    "asarUnpack": [
-      "**/*.node"
-    ]
+    "asarUnpack": ["**/*.node"]
   },
   "overrides": {
     "axios": "1.21.1",

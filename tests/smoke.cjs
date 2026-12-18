@@ -7,11 +7,12 @@ const fs = require("node:fs");
 const port = 18000 + (process.pid % 1000);
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "frozenrun-smoke-"));
 const password = "ci-smoke-password";
+const remoteToken = "ci-remote-token-with-enough-entropy-1234567890";
 const base = `http://127.0.0.1:${port}`;
 const child = spawn(process.execPath, ["index.js"], {
   cwd: process.cwd(),
   env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", WEB_PASSWORD: password,
-    DATA_DIR: temp, MC_PROFILES_FOLDER: path.join(temp, "minecraft"),
+    DATA_DIR: temp, MC_PROFILES_FOLDER: path.join(temp, "minecraft"), REMOTE_API_TOKEN: remoteToken,
     DISCORD_TOKEN: "", DISCORD_CLIENT_ID: "", DISCORD_GUILD_ID: "" },
   stdio: ["ignore", "pipe", "pipe"]
 });
@@ -34,6 +35,31 @@ async function run() {
     assert.equal(guestPage.status, 404, "public guest page is removed");
     const unauth = await request("/api/status");
     assert.equal(unauth.status, 401, "dashboard API rejects unauthenticated access");
+    const remoteNoToken = await request("/api/remote/status", { headers: { "x-forwarded-proto": "https" } });
+    assert.equal(remoteNoToken.status, 401, "remote API rejects a missing bearer token");
+    const remoteNoHttps = await request("/api/remote/status", { headers: { authorization: "Bearer " + remoteToken } });
+    assert.equal(remoteNoHttps.status, 400, "remote API rejects requests without HTTPS forwarding");
+    const remoteStatusResponse = await request("/api/remote/status", {
+      headers: { authorization: "Bearer " + remoteToken, "x-forwarded-proto": "https" }
+    });
+    assert.equal(remoteStatusResponse.status, 200, "remote API accepts the configured bearer token over HTTPS");
+    const remoteStatus = await remoteStatusResponse.json();
+    assert.equal(typeof remoteStatus.online, "boolean", "remote status contains Minecraft state");
+    assert.ok(!JSON.stringify(remoteStatus).includes("userCode"), "remote status does not expose Microsoft device codes");
+    assert.ok(!JSON.stringify(remoteStatus).includes("verificationUri"), "remote status does not expose Microsoft verification details");
+    const remoteMetricsResponse = await request("/api/remote/metrics", {
+      headers: { authorization: "Bearer " + remoteToken, "x-forwarded-proto": "https" }
+    });
+    assert.equal(remoteMetricsResponse.status, 200, "remote metrics endpoint accepts a valid HTTPS bearer request");
+    const remoteMetrics = await remoteMetricsResponse.json();
+    assert.equal(typeof remoteMetrics.cpu.cores, "number", "remote metrics contain CPU core count");
+    assert.equal(typeof remoteMetrics.memory.systemTotalBytes, "number", "remote metrics contain total system memory");
+    const remoteUnknown = await request("/api/remote/not-allowed", {
+      method: "POST",
+      headers: { authorization: "Bearer " + remoteToken, "x-forwarded-proto": "https", "content-type": "application/json" },
+      body: "{}"
+    });
+    assert.equal(remoteUnknown.status, 404, "remote API rejects routes outside the allowlist");
     for (const route of ["/api/minecraft/start", "/api/minecraft/stop", "/api/minecraft/reconnect",
       "/api/minecraft/home", "/api/minecraft/run", "/api/minecraft/stoprun", "/api/minecraft/auth",
       "/api/minecraft/chat", "/api/minecraft/pay", "/api/minecraft/command", "/api/discord/test", "/api/world3d", "/api/ui-settings", "/api/system/metrics"]) {
@@ -49,6 +75,19 @@ async function run() {
     const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
     assert.match(cookie, /^frozenrun_session=/, "login creates session cookie");
     const authHeaders = { cookie };
+    const remotePageResponse = await request("/remote-access", { headers: authHeaders });
+    assert.equal(remotePageResponse.status, 200, "authenticated desktop session can open remote access setup");
+    const remotePageHtml = await remotePageResponse.text();
+    const remoteCsp = remotePageResponse.headers.get("content-security-policy") || "";
+    const nonceMatch = remoteCsp.match(/script-src 'nonce-([^']+)'/);
+    assert.ok(nonceMatch, "remote access response sends a nonce-based script policy");
+    assert.ok(remotePageHtml.includes('<script nonce="' + nonceMatch[1] + '">'), "remote access HTML script uses the response CSP nonce");
+    assert.ok(remoteCsp.includes("require-trusted-types-for 'script'"), "remote access CSP requires Trusted Types for script sinks");
+    assert.ok(remoteCsp.includes("trusted-types 'none'"), "remote access CSP does not allow page-defined Trusted Types policies");
+    const secondRemotePageResponse = await request("/remote-access", { headers: authHeaders });
+    const secondRemoteCsp = secondRemotePageResponse.headers.get("content-security-policy") || "";
+    const secondNonceMatch = secondRemoteCsp.match(/script-src 'nonce-([^']+)'/);
+    assert.ok(secondNonceMatch && secondNonceMatch[1] !== nonceMatch[1], "each remote access response uses a fresh CSP nonce");
     const metricsResponse = await request("/api/system/metrics", { headers: authHeaders });
     assert.equal(metricsResponse.status, 200, "authenticated system metrics endpoint works");
     const metrics = await metricsResponse.json();
@@ -93,9 +132,27 @@ async function run() {
     assert.ok(html.includes("settingsNav"), "desktop dashboard contains sidebar settings navigation");
     assert.ok(html.includes("soundSetting"), "desktop dashboard contains click sound control");
     assert.ok(html.includes("world3dToggle"), "desktop dashboard contains 3D on/off control");
+    for (const link of ['href="/chat"', 'href="/terminal"', 'href="/developer"', 'href="/world"', 'href="/remote-access"']) {
+      assert.ok(html.includes(link), "desktop sidebar exposes " + link);
+    }
+    for (const control of ['id="accentSetting"', 'id="sidebarWidthSetting"', 'id="fontScaleSetting"', 'id="radiusSetting"']) {
+      assert.ok(html.includes(control), "desktop appearance settings expose " + control);
+    }
+    assert.ok(html.includes("🌍 3D-Welt") && html.includes("📱 Android-Fernzugriff"), "desktop sidebar exposes every standalone window");
+
     assert.ok(!html.includes("Letzte Discord-/Systemmeldungen"), "duplicate Discord feed is removed");
     assert.ok(!html.includes('id="discordFeed"'), "obsolete duplicate feed element is removed");
-    console.log("FrozenRun smoke tests passed: startup, login/session, protected API, system metrics, UI settings, status, 3D toggle on/off, Discord status, dashboard HTML.");
+    for (let i = 0; i < 7; i++) {
+      const badKey = await request("/api/remote/status", {
+        headers: { authorization: "Bearer invalid-remote-key", "x-forwarded-proto": "https" }
+      });
+      assert.equal(badKey.status, 401, "remote authentication failure is rejected");
+    }
+    const limitedRemote = await request("/api/remote/status", {
+      headers: { authorization: "Bearer another-invalid-remote-key", "x-forwarded-proto": "https" }
+    });
+    assert.equal(limitedRemote.status, 429, "repeated remote authentication failures are rate-limited");
+    console.log("FrozenRun smoke tests passed: startup, local and remote authentication, HTTPS enforcement, protected APIs, metrics, UI settings, 3D toggle, Discord status, dashboard HTML.");
   } finally {
     child.kill("SIGTERM");
     await sleep(300);
