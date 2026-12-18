@@ -115,6 +115,13 @@ if (!server.includes('const nonce = crypto.randomBytes(18).toString("base64")') 
     !server.includes("script-src 'nonce-")) {
   throw new Error("Remote access page must send a nonce-based Content Security Policy");
 }
+const dashboardUi = read("desktop/ui/index.html");
+if (server.includes("authLink').href=d.auth.verificationUri") ||
+    server.includes("authLink').href=result.auth.verificationUri") ||
+    dashboardUi.includes("authLink.href=a.verificationUri")) {
+  throw new Error("Microsoft verification links must use a fixed HTTPS destination, not a server-provided URL");
+}
+
 if (!desktopMain.includes("function isTrustedRemoteAccessIpc(event)") ||
     !desktopMain.includes('url.pathname === "/remote-access"') ||
     !desktopMain.includes("frame !== event.sender.mainFrame") ||
