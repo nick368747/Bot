@@ -1,4 +1,5 @@
 "use strict";
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.join(__dirname, "..");
@@ -85,6 +86,22 @@ if (!chatUi.includes(".app { display: contents; }") || !chatUi.includes("grid-te
 if (!chatUi.includes('const command = value.startsWith("/") ? value : "/" + value;') || !chatUi.includes('{ message: command }')) {
   throw new Error("Chat input must automatically prefix commands with / and preserve an existing slash");
 }
+
+if (/\\.innerHTML\\s*=/.test(chatUi) || !chatUi.includes("document.createTextNode(segment.text)")) {
+  throw new Error("Minecraft chat must render untrusted server text through DOM text nodes, not an HTML parser");
+}
+const formatterStart = chatUi.indexOf("function formatMinecraftText(value) {");
+const formatterEnd = chatUi.indexOf("\\n\\nfunction render(data) {", formatterStart);
+if (formatterStart < 0 || formatterEnd < 0) throw new Error("Minecraft text formatter is missing");
+const formatterSource = chatUi.slice(formatterStart, formatterEnd);
+const formatMinecraftText = new Function(formatterSource + "; return formatMinecraftText;")();
+assert.deepEqual(formatMinecraftText("hello"), [{
+  text: "hello", color: null, bold: false, italic: false, under: false, strike: false
+}], "plain Minecraft chat text stays plain");
+assert.deepEqual(formatMinecraftText("§c<script>alert(1)</script>§l!"), [
+  { text: "<script>alert(1)</script>", color: "#FF5555", bold: false, italic: false, under: false, strike: false },
+  { text: "!", color: "#FF5555", bold: true, italic: false, under: false, strike: false }
+], "Minecraft formatting codes only produce allowlisted style metadata; HTML-looking text remains text");
 
 if (!chatUi.includes('let lastChatSignature = null;')) {
   throw new Error("Chat must render the empty state on first load");
