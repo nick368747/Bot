@@ -374,23 +374,11 @@ function formatMinecraftText(value) {
     "c":"#FF5555","d":"#FF55FF","e":"#FFFF55","f":"#FFFFFF"
   };
   let state = { color: null, bold: false, italic: false, under: false, strike: false };
-  let output = "";
+  const segments = [];
   let part = "";
-  const escapeHtml = text => String(text).replace(/[&<>"']/g, character => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
-  })[character]);
   const flush = () => {
     if (!part) return;
-    let style = "";
-    if (state.color) style += "color:" + state.color + ";";
-    if (state.bold) style += "font-weight:700;";
-    if (state.italic) style += "font-style:italic;";
-    const decorations = [];
-    if (state.under) decorations.push("underline");
-    if (state.strike) decorations.push("line-through");
-    if (decorations.length) style += "text-decoration:" + decorations.join(" ") + ";";
-    const safeText = escapeHtml(part);
-    output += style ? '<span style="' + style + '">' + safeText + "</span>" : safeText;
+    segments.push({ text: part, ...state });
     part = "";
   };
   const text = String(value ?? "");
@@ -410,7 +398,7 @@ function formatMinecraftText(value) {
     part += text[index];
   }
   flush();
-  return output;
+  return segments;
 }
 
 function render(data) {
@@ -450,7 +438,23 @@ function render(data) {
       source.textContent = String(message?.source ?? "Minecraft");
       const content = document.createElement("span");
       content.className = "message";
-      content.innerHTML = formatMinecraftText(message?.message ?? "");
+      for (const segment of formatMinecraftText(message?.message ?? "")) {
+        const textNode = document.createTextNode(segment.text);
+        if (segment.color || segment.bold || segment.italic || segment.under || segment.strike) {
+          const styled = document.createElement("span");
+          if (segment.color) styled.style.color = segment.color;
+          if (segment.bold) styled.style.fontWeight = "700";
+          if (segment.italic) styled.style.fontStyle = "italic";
+          const decorations = [];
+          if (segment.under) decorations.push("underline");
+          if (segment.strike) decorations.push("line-through");
+          if (decorations.length) styled.style.textDecoration = decorations.join(" ");
+          styled.appendChild(textNode);
+          content.appendChild(styled);
+        } else {
+          content.appendChild(textNode);
+        }
+      }
       line.append(time, source, content);
       fragment.appendChild(line);
     }
