@@ -135,10 +135,10 @@ async function run() {
     for (const link of ['href="/chat"', 'href="/terminal"', 'href="/developer"', 'href="/world"', 'href="/remote-access"']) {
       assert.ok(html.includes(link), "desktop sidebar exposes " + link);
     }
-    for (const control of ['id="fr-accent"', 'id="fr-sidebar-width"', 'id="fr-font-scale"', 'id="fr-radius"']) {
+    for (const control of ['id="accentSetting"', 'id="sidebarWidthSetting"', 'id="fontScaleSetting"', 'id="radiusSetting"']) {
       assert.ok(html.includes(control), "desktop appearance settings expose " + control);
     }
-    assert.ok(html.includes("Weitere Fenster"), "desktop sidebar separates standalone windows");
+    assert.ok(html.includes("🌍 3D-Welt") && html.includes("📱 Android-Fernzugriff"), "desktop sidebar exposes every standalone window");
 
     assert.ok(!html.includes("Letzte Discord-/Systemmeldungen"), "duplicate Discord feed is removed");
     assert.ok(!html.includes('id="discordFeed"'), "obsolete duplicate feed element is removed");
