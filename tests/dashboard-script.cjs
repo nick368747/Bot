@@ -52,6 +52,27 @@ if (!androidBuild.includes('providers.gradleProperty("versionCode").orElse("1").
   throw new Error("Android CI builds must use a monotonically increasing versionCode");
 }
 
+for (const token of [
+  'val releaseSigningConfigured',
+  'create("release")',
+  'signingConfig = signingConfigs.getByName("release")',
+  'ANDROID_KEYSTORE_PATH',
+  'ANDROID_KEYSTORE_PASSWORD',
+  'ANDROID_KEY_ALIAS',
+  'ANDROID_KEY_PASSWORD'
+]) {
+  if (!androidBuild.includes(token)) throw new Error("Android release signing configuration missing: " + token);
+}
+for (const token of [
+  'ANDROID_KEYSTORE_BASE64',
+  'assembleRelease',
+  'apksigner',
+  'FrozenRun-Remote-Android-${{ steps.release_version.outputs.version }}.apk',
+  'retention-days: 30'
+]) {
+  if (!androidWorkflow.includes(token)) throw new Error("Signed Android release workflow missing: " + token);
+}
+
 const preload = read("desktop/preload.cjs");
 for (const api of ["getBotConfigStatus", "saveBotConfig", "restartApp"]) {
   if (!preload.includes(api)) throw new Error("Secure preload API missing: " + api);
