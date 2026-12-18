@@ -65,6 +65,12 @@ if (!allowlist) throw new Error("Encrypted desktop config allowlist missing");
 for (const key of ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_GUILD_ID", "MC_HOST", "MC_PORT", "MC_USERNAME"]) {
   if (!allowlist[1].includes('"' + key + '"')) throw new Error("Encrypted config key missing: " + key);
 }
+const hasAndroidBuild = fs.existsSync(path.join(root, "android/app/build.gradle.kts"));
+const hasAndroidWorkflow = fs.existsSync(path.join(root, ".github/workflows/android.yml"));
+if (hasAndroidBuild !== hasAndroidWorkflow) {
+  throw new Error("Android build source and workflow must either both be present or both be absent");
+}
+if (hasAndroidBuild) {
 const androidBuild = read("android/app/build.gradle.kts");
 const androidWorkflow = read(".github/workflows/android.yml");
 if (!androidBuild.includes('providers.gradleProperty("versionCode").orElse("1").get().toInt()') ||
@@ -91,6 +97,7 @@ for (const token of [
   'retention-days: 30'
 ]) {
   if (!androidWorkflow.includes(token)) throw new Error("Signed Android release workflow missing: " + token);
+}
 }
 
 const preload = read("desktop/preload.cjs");
