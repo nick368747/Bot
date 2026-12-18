@@ -132,6 +132,14 @@ async function run() {
     assert.ok(html.includes("settingsNav"), "desktop dashboard contains sidebar settings navigation");
     assert.ok(html.includes("soundSetting"), "desktop dashboard contains click sound control");
     assert.ok(html.includes("world3dToggle"), "desktop dashboard contains 3D on/off control");
+    for (const link of ['href="/chat"', 'href="/terminal"', 'href="/developer"', 'href="/world"', 'href="/remote-access"']) {
+      assert.ok(html.includes(link), "desktop sidebar exposes " + link);
+    }
+    for (const control of ['id="fr-accent"', 'id="fr-sidebar-width"', 'id="fr-font-scale"', 'id="fr-radius"']) {
+      assert.ok(html.includes(control), "desktop appearance settings expose " + control);
+    }
+    assert.ok(html.includes("Weitere Fenster"), "desktop sidebar separates standalone windows");
+
     assert.ok(!html.includes("Letzte Discord-/Systemmeldungen"), "duplicate Discord feed is removed");
     assert.ok(!html.includes('id="discordFeed"'), "obsolete duplicate feed element is removed");
     for (let i = 0; i < 7; i++) {
