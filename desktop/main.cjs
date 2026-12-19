@@ -17,7 +17,21 @@ let updateDownloaded = false;
 let desktopSettings = { closeToTray: true, startWithWindows: false, manualUpdateInstall: true };
 const desktopSettingsFile = () => path.join(app.getPath("userData"), "desktop-settings.json");
 const botConfigFile = () => path.join(app.getPath("userData"), "bot-config.enc");
+const remoteAccessTokenFile = () => path.join(app.getPath("userData"), "remote-access.enc");
 const BOT_CONFIG_KEYS = ["MC_HOST","MC_PORT","MC_USERNAME","DISCORD_TOKEN","DISCORD_CLIENT_ID","DISCORD_GUILD_ID","DISCORD_CHAT_CHANNEL_ID","DISCORD_LOG_CHANNEL_ID","DISCORD_DASHBOARD_CHANNEL_ID","DISCORD_ALLOWED_USER_IDS","DISCORD_ALLOWED_ROLE_IDS","MONEY_TARGET","TPA_PLAYER_NAME","MC_AUTH_FLOW","MC_AUTH_DEVICE"];
+function loadOrCreateRemoteAccessToken() {
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("Windows-Verschlüsselung ist nicht verfügbar; Fernzugriff bleibt deaktiviert.");
+  }
+  try {
+    const token = safeStorage.decryptString(fs.readFileSync(remoteAccessTokenFile()));
+    if (/^[A-Za-z0-9_-]{40,}$/.test(token)) return token;
+  } catch {}
+  const token = crypto.randomBytes(32).toString("base64url");
+  fs.mkdirSync(path.dirname(remoteAccessTokenFile()), { recursive: true });
+  fs.writeFileSync(remoteAccessTokenFile(), safeStorage.encryptString(token), { mode: 0o600 });
+  return token;
+}
 function readBotConfig() {
   try {
     if (!safeStorage.isEncryptionAvailable()) return {};
@@ -44,10 +58,34 @@ function isTrustedIpc(event) {
       new URL(event.senderFrame?.url || "").origin === localOrigin();
   } catch { return false; }
 }
+
+function isTrustedRemoteAccessIpc(event) {
+  if (!isTrustedIpc(event)) return false;
+  try {
+    const frame = event.senderFrame;
+    if (!frame || frame !== event.sender.mainFrame) return false;
+    const url = new URL(frame.url);
+    return url.origin === localOrigin() &&
+      (url.pathname === "/remote-access" || url.pathname === "/remote-access/");
+  } catch { return false; }
+}
 function sendUpdateStatus(status, detail = {}) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("frozenrun:update-status", { status, ...detail });
 }
 const password = crypto.randomBytes(32).toString("base64url");
+const TRAY_ICON_PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABmJLR0QA/wD/AP+gvaeTAAAD/UlEQVRYhcWXbWhVdRzHP/9zH9fKxtR793DTag+mLRaUt7GNsBdulotkTYIWbBBLiOpNPqziKgT2BL6IYVCYQylBQrFMM4t56UHRSnTLW7Yl4bbG7r1n25m6tnvvOb9emGK53d3FGfu+OfDn+/t9P4dzzv/8f4p/JCIefZR1Cp4GyoBs7JWhFKfFYvv8HLXv2qICiI9JoUpxCKHcNE06z56m9+IfjE+M25Ls9XgpKb2Hpcvuu7a0N3ceTUqpCSUinqFLnEQoP3H8G7aE1jPwZz8LfT7cLrctAIlkgujgIEuXlfHm220UlyxB4OMFt6tniBvykm6IHDwclkAgIKFQSHRdF7vV19cnzc3NUlJSKl2/9IpuiAwZshrdkJPRoZQ8uDwooVDI9uAbZZqmNDQ0yJr6taIbIrohX6AbcunrY6ekoKBgVu78v+rp6ZG8vDw5fuqc6IYMa8CtfX0XWejzkZuba8szT6eioiJ8fj893ecBcpwAZiqF0+G8ydzR0cGrr21mcdGSSZu5nC4W35HPE48/SjAYzBjC5XSRTCQAuDn1BkUiEXr7+rlctGFyQ9Lkp85+9n++icdWVrLtna0ZQ1xTWgAATXPgya9Ibyqu5/CxZ1l55EtWraqdEYA2I/eUXZw4Sp9j955903tnBQDQshYyMDAwdwCp+GnuLy+bcd2070AmSsQ7Mbt3sX77QXsBdF3HSowxcaBmSo9YE1gOxYaNL1NYWGgvQHZ2Ni5N4w2fb0pPCmEgMcEn77bxw7ff8d7OD3E4HPYAeL1enJpGxW050zZ6UvxsPPszO3fsoGXduowB7PsKlGLj/ALeb2ubWZ1dAAA+l4dUIsnY2NjcACTFImlZZGVlzQ3A/pE4D1dXo5TKuMaWfWDMMvl0JMbuK8McemvvjGrTArjdbq6kklT/+mPaJh63m0dWrOCzLZvJy8uzD6ClpYXGxkays6c/oYsI7e3t1NTUcPToUWprazPamNICKKUyCgewLItwOIzf7yccDpOfn58RgAbgdLlIppIZBaVTXV0dIyMj169TKZlK4nS5rgOMFhWXEh0c5MKFC/87XNM0LMuiqqoKy7KorKyc1BePx4lFoyxadCfAKLohR3RDZE39WmloaBDTNGf1VNza2irBYIXEhk3RDTnBkCGrdUOkM3JRSkpKpampSXp7e20PjsVi0traKoFAQI589b3ohkjckBeuzoaGfKSg8fee33hl04tEznXh8/ttHc1i0SiBwCJe37qN5cFKgDO583hIwdXJeGiUXcBTAJFIFz3d5xkf/8sWAK/Hy113F3NvWTmapgGcERd1C25R/f/aM+PDUq80ngceAKb/B89Ml4EugT3z5/GBUioB8Dfm4WH5rGlF6gAAAABJRU5ErkJggg==";
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    const window = mainWindow;
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  });
+}
 const localOrigin = () => `http://127.0.0.1:${port}`;
 
 function reserveLoopbackPort() {
@@ -205,10 +243,11 @@ function startAutoUpdates() {
 }
 
 function createTray() {
-  const iconPath = path.join(__dirname, "../app-icon.svg");
-  const icon = nativeImage.createFromPath(iconPath);
+  // Electron nativeImage unterstützt PNG/JPEG und unter Windows zusätzlich ICO, aber kein SVG.
+  const icon = nativeImage.createFromBuffer(Buffer.from(TRAY_ICON_PNG_BASE64, "base64"));
   if (icon.isEmpty()) {
-    console.warn("FrozenRun-Tray-Symbol konnte nicht geladen werden:", iconPath);
+    console.error("FrozenRun-Tray-Symbol konnte nicht geladen werden; Schließen beendet die App statt sie unsichtbar zu verstecken.");
+    desktopSettings.closeToTray = false;
     return;
   }
   tray = new Tray(icon);
@@ -222,6 +261,7 @@ function createTray() {
 }
 
 app.whenReady().then(async () => {
+  if (!hasSingleInstanceLock) return;
   try {
     port = await reserveLoopbackPort();
     if (!port) throw new Error("Kein freier lokaler Port verfügbar");
@@ -234,7 +274,15 @@ app.whenReady().then(async () => {
 
     desktopSettings = loadDesktopSettings();
     applyBotConfig();
+    try {
+      process.env.REMOTE_API_TOKEN = loadOrCreateRemoteAccessToken();
+    } catch (remoteError) {
+      process.env.REMOTE_API_TOKEN = "";
+      console.error("Android-Fernzugriff deaktiviert:", remoteError?.message || remoteError);
+    }
     app.setLoginItemSettings({ openAtLogin: desktopSettings.startWithWindows });
+    ipcMain.handle("frozenrun:remote-access:get-info", event => { if (!isTrustedRemoteAccessIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { token: process.env.REMOTE_API_TOKEN || "", port }; });
+    ipcMain.handle("frozenrun:remote-access:rotate-token", event => { if (!isTrustedRemoteAccessIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows-Verschlüsselung ist nicht verfügbar."); const token = crypto.randomBytes(32).toString("base64url"); fs.writeFileSync(remoteAccessTokenFile(), safeStorage.encryptString(token), { mode: 0o600 }); app.relaunch(); app.exit(0); return { ok: true }; });
     ipcMain.handle("frozenrun:settings:get", event => { if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf."); return { ...desktopSettings }; });
     ipcMain.handle("frozenrun:settings:save", (event, value) => {
       if (!isTrustedIpc(event)) throw new Error("Nicht autorisierter IPC-Aufruf.");

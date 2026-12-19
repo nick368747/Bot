@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, frozenrun-performance-3.0.5, desktop-app-migration, frozenrun-hardening-3.0.1, frozenrun-desktop-layout-3.0.2, frozenrun-auto-update-3.0.3, frozenrun-windows-pc-build]
+    branches: [main, frozenrun-performance-3.0.5, desktop-app-migration, frozenrun-hardening-3.0.1, frozenrun-desktop-layout-3.0.2, frozenrun-auto-update-3.0.3, frozenrun-windows-pc-build, release/desktop-design-update]
     tags: ["v*"]
     paths: ["desktop/**", "package.json", "index.js", "tests/**", ".github/workflows/windows-installer.yml", ".github/workflows/ci.yml"]
   pull_request:
@@ -29,8 +29,8 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Apply compatible dependency security fixes
         run: npm audit fix --no-fund; if ($LASTEXITCODE -ne 0) { Write-Host 'Some advisories need explicit dependency updates; continuing to the blocking audit.'; exit 0 }
-      - name: Block high and critical dependency vulnerabilities
-        run: npm audit --audit-level=high
+      - name: Verify dependency security
+        run: npm audit --audit-level=moderate
       - run: npm run check
       - run: npm run smoke
       - name: Verify release tag matches app version

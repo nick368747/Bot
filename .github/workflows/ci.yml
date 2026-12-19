@@ -2,7 +2,7 @@ name: FrozenRun CI
 
 on:
   push:
-    branches: [main, frozenrun-performance-3.0.5]
+    branches: [main, frozenrun-performance-3.0.5, release/desktop-design-update]
   pull_request:
     branches: [main]
 
@@ -49,8 +49,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Apply compatible dependency security fixes
         run: npm audit fix --no-fund; if ($LASTEXITCODE -ne 0) { Write-Host 'Continuing to blocking high/critical audit.'; exit 0 }
-      - name: Block high and critical dependency vulnerabilities
-        run: npm audit --audit-level=high
+      - name: Verify dependency security
+        run: npm audit --audit-level=moderate
       - name: Check syntax
         run: npm run check
       - name: Run API smoke tests

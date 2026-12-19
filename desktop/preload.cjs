@@ -3,6 +3,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("frozenRunDesktop", Object.freeze({
+  getRemoteAccessInfo: () => ipcRenderer.invoke("frozenrun:remote-access:get-info"),
+  rotateRemoteAccessToken: () => ipcRenderer.invoke("frozenrun:remote-access:rotate-token"),
   getSettings: () => ipcRenderer.invoke("frozenrun:settings:get"),
   saveSettings: value => ipcRenderer.invoke("frozenrun:settings:save", value),
   restartApp: () => ipcRenderer.invoke("frozenrun:app:restart"),

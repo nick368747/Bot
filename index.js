@@ -42,6 +42,7 @@ const APP_VERSION = String(process.env.APP_VERSION || require("./package.json").
 const PORT = Number(process.env.PORT || 10000);
 const HOST = "127.0.0.1"; // FrozenRun ist ausschließlich lokal erreichbar.
 const WEB_PASSWORD = process.env.WEB_PASSWORD || "";
+const REMOTE_API_TOKEN = process.env.REMOTE_API_TOKEN || "";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MC_PROFILES_FOLDER =
 process.env.MC_PROFILES_FOLDER || path.join(process.cwd(), ".minecraft");
@@ -387,6 +388,7 @@ function getWorldView() {
 
 const sessions = new Map();
 const loginAttempts = new Map();
+const remoteLoginAttempts = new Map();
 // ============================================================
 // Hilfsfunktionen
 // ============================================================
@@ -398,7 +400,8 @@ const entry = { time: nowIso(), message: String(message), type };
 eventLog.push(entry);
 while (eventLog.length > 150) eventLog.shift();
 console.log(`[${type.toUpperCase()}] ${message}`);
-void sendDiscordLog(message, type);
+// Microsoft device-login events are local-only; never forward authentication material to Discord.
+if (type !== "auth") void sendDiscordLog(message, type);
 }
 function stripMinecraftFormatting(value) {
 return String(value ?? "").replace(/§./gu, "").replace(/§/gu, "");
@@ -493,6 +496,23 @@ return null;
 }
 return session;
 }
+function remoteLoginRateLimited(req) {
+  const ip = String(req.socket.remoteAddress || "local");
+  const current = remoteLoginAttempts.get(ip) || { count: 0, since: Date.now() };
+  if (Date.now() - current.since > 60_000) {
+    current.count = 0;
+    current.since = Date.now();
+  }
+  current.count += 1;
+  remoteLoginAttempts.set(ip, current);
+  if (remoteLoginAttempts.size > 10000) {
+    for (const [key, item] of remoteLoginAttempts) {
+      if (Date.now() - item.since > 10 * 60_000) remoteLoginAttempts.delete(key);
+      if (remoteLoginAttempts.size <= 9000) break;
+    }
+  }
+  return current.count > 8;
+}
 function loginRateLimited(req) {
 const ip = String(req.socket.remoteAddress || "local");
 const current = loginAttempts.get(ip) || { count: 0, since: Date.now() };
@@ -539,6 +559,41 @@ const left = Buffer.from(String(a));
 const right = Buffer.from(String(b));
 if (left.length !== right.length) return false;
 return crypto.timingSafeEqual(left, right);
+}
+function requireRemoteToken(req, res) {
+  if (!REMOTE_API_TOKEN) {
+    json(res, 503, { ok: false, error: "Fernzugriff ist auf diesem PC nicht eingerichtet." });
+    return false;
+  }
+  if (!isSecureRequest(req)) {
+    json(res, 400, { ok: false, error: "Fernzugriff erfordert eine HTTPS-Verbindung." });
+    return false;
+  }
+  const authorization = String(req.headers.authorization || "");
+  const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!constantTimeEqual(supplied, REMOTE_API_TOKEN)) {
+    if (remoteLoginRateLimited(req)) {
+      json(res, 429, { ok: false, error: "Zu viele Fernzugriffsversuche. Warte eine Minute." });
+    } else {
+      json(res, 401, { ok: false, error: "Ungültiger Fernzugriffsschlüssel." });
+    }
+    return false;
+  }
+  return true;
+}
+function remotePublicStatus() {
+  const status = publicStatus();
+  // Microsoft device codes and verification URLs must never leave the desktop UI.
+  status.auth = status.auth ? {
+    status: status.auth.status || "unknown",
+    method: status.auth.method || "Microsoft / Xbox",
+    verifiedAt: status.auth.verifiedAt || null,
+    expiresIn: status.auth.expiresIn || null,
+    receivedAt: status.auth.receivedAt || null
+  } : null;
+  // The local auth event contains the one-time Microsoft device code.
+  status.events = status.events.filter(event => event.type !== "auth");
+  return status;
 }
 function publicStatus() {
 return {
@@ -738,7 +793,7 @@ try {
       expiresIn: Number(data.expires_in || 0),
       receivedAt: Date.now()
     };
-    addEvent(`Microsoft-Anmeldung wartet auf Bestätigung: ${data.user_code || "Code nicht vorhanden"}`, "auth");
+    addEvent("Microsoft-Anmeldung wartet auf Bestätigung.", "auth");
   });
   minecraftAuthflow = authflow;
   minecraftAuthPromise = authflow.getXboxToken().then(() => {
@@ -1325,7 +1380,7 @@ AFK</button><button class="btn" data-action="run"><span aria-hidden="true">➜</
 stoppen</button><button class="btn" data-action="mc-login" type="button">MC Anmeldung</button>
 </div></div>
 <div class="card section" id="chatPanel"><h2>Minecraft-Chat</h2><div id="chat" class="chat"></div><div class="forms" style="margin-top:
-10px"><input id="chatInput" maxlength="256" placeholder="Nachricht an den Minecraft-Chat"><button class="btn primary"
+10px"><input id="chatInput" maxlength="256" placeholder="Befehl, z. B. say Hallo oder /spawn"><button class="btn primary"
 id="chatSend">Senden</button></div></div>
 <div class="card section" id="moneyPanel"><h2>Geld senden</h2><div class="forms"><input id="moneyInput" inputmode="decimal"
 placeholder="Betrag, z. B. 500"><button class="btn primary" id="moneySend">Senden</button></div><div class="sub"
@@ -1351,7 +1406,7 @@ __toast=setTimeout(()=>t.style.display='none',2800)}
 function fmtTime(s){return new Date(s).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 function render(d){const statusValue=$('statusValue');if(statusValue){statusValue.textContent=d.starting?'Verbinde...':(d.online?'Online':'Offline');statusValue.className='value '+(d.online?'online':'offline');}const discordStatus=$('discordStatus');if(discordStatus){discordStatus.textContent=d.discordConnected?'Verbunden':'Nicht verbunden';discordStatus.className='value '+(d.discordConnected?'online':'offline');discordStatus.title=d.discordBot||'';}document.querySelectorAll('[data-action="start"]').forEach(b=>{b.classList.toggle('state-selected',!!d.online);b.setAttribute('aria-pressed',String(!!d.online));});document.querySelectorAll('[data-action="stop"]').forEach(b=>{b.classList.toggle('state-selected',!d.online&&!d.starting);b.setAttribute('aria-pressed',String(!d.online&&!d.starting));});$('uptime').textContent=d.uptime;$('money').textContent=d.moneyFormatted;$(
 'coords').textContent=d.coordinatesFormatted;
-if(d.auth&&d.auth.status==='ready'){$('auth').classList.remove('hidden');$('auth').querySelector('b').textContent='Microsoft-Anmeldung erfolgreich';$('auth').querySelector('p').textContent='Dein Microsoft-/Xbox-Konto ist verbunden. Klicke jetzt auf „Ein“, um den Minecraft-Bot zu starten.';$('authLink').classList.add('hidden');$('authCode').textContent='✓ Erfolgreich angemeldet';}else if(d.auth&&d.auth.userCode){$('auth').classList.remove('hidden');$('auth').querySelector('b').textContent='Microsoft-Anmeldung erforderlich';$('auth').querySelector('p').textContent='Öffne die angezeigte Microsoft-Seite und gib den Code ein.';$('authLink').classList.remove('hidden');$('authCode').textContent=d.auth.userCode;if(d.auth.verificationUri)$('authLink').href=d.auth.verificationUri;}else if(d.auth&&d.auth.status==='error'){$('auth').classList.remove('hidden');$('auth').querySelector('b').textContent='Microsoft-Anmeldung fehlgeschlagen';$('auth').querySelector('p').textContent=d.auth.error||'Bitte erneut anmelden.';$('authLink').classList.remove('hidden');$('authCode').textContent='';}else{$('auth').classList.add('hidden');}
+if(d.auth&&d.auth.status==='ready'){$('auth').classList.remove('hidden');$('auth').querySelector('b').textContent='Microsoft-Anmeldung erfolgreich';$('auth').querySelector('p').textContent='Dein Microsoft-/Xbox-Konto ist verbunden. Klicke jetzt auf „Ein“, um den Minecraft-Bot zu starten.';$('authLink').classList.add('hidden');$('authCode').textContent='✓ Erfolgreich angemeldet';}else if(d.auth&&d.auth.userCode){$('auth').classList.remove('hidden');$('auth').querySelector('b').textContent='Microsoft-Anmeldung erforderlich';$('auth').querySelector('p').textContent='Öffne die angezeigte Microsoft-Seite und gib den Code ein.';$('authLink').classList.remove('hidden');$('authCode').textContent=d.auth.userCode;}else if(d.auth&&d.auth.status==='error'){$('auth').classList.remove('hidden');$('auth').querySelector('b').textContent='Microsoft-Anmeldung fehlgeschlagen';$('auth').querySelector('p').textContent=d.auth.error||'Bitte erneut anmelden.';$('authLink').classList.remove('hidden');$('authCode').textContent='';}else{$('auth').classList.add('hidden');}
 const chatSignature=d.chat.length?d.chat.map(x=>String(x.time)+'|'+String(x.source)+'|'+String(x.message)).join('\n'):'';if(chatSignature!==lastChatSignature){const chatNode=$('chat');const nearBottom=chatNode.scrollHeight-chatNode.scrollTop-chatNode.clientHeight<70;const oldScrollTop=chatNode.scrollTop;chatNode.innerHTML=d.chat.map(x=>'<div class="line"><span class="time">'+fmtTime(x.time)+'</span> <span class="name">'+formatMinecraftText(x.source)+'</span><span class="chat-separator">:</span> <span class="chat-message">'+formatMinecraftText(x.message)+'</span></div>').join('');if(nearBottom)chatNode.scrollTop=chatNode.scrollHeight;else chatNode.scrollTop=oldScrollTop;lastChatSignature=chatSignature;}
 const eventSignature=d.events.length?d.events.map(x=>String(x.time)+'|'+String(x.type)+'|'+String(x.message)).join('\n'):'';if(eventSignature!==lastEventSignature){$('events').innerHTML=d.events.slice().reverse().map(x=>'<div class="event '+escapeHtml(x.type)+'"><span class="time">'+fmtTime(x.time)+'</span> '+escapeHtml(x.message)+'</div>').join('');lastEventSignature=eventSignature;}
 const terminalOutput=$('fr-terminal-output');if(terminalOutput){const nearBottom=terminalOutput.scrollHeight-terminalOutput.scrollTop-terminalOutput.clientHeight<70;const terminalSignature=eventSignature;if(terminalSignature!==window.__frTerminalSignature){terminalOutput.innerHTML=d.events.length?d.events.slice(-120).map(x=>{const type=['error','success','warning','auth'].includes(x.type)?x.type:'info';return '<div class="fr-terminal-line '+type+'"><span class="fr-terminal-time">'+fmtTime(x.time)+'</span><span class="fr-terminal-type">['+escapeHtml(String(type).toUpperCase())+']</span><span class="fr-terminal-message">'+escapeHtml(x.message)+'</span></div>';}).join(''):'<div class="fr-terminal-empty">Noch keine Bot-Ausgaben. Starte den Bot, um Live-Meldungen zu sehen.</div>';window.__frTerminalSignature=terminalSignature;if(nearBottom)terminalOutput.scrollTop=terminalOutput.scrollHeight;}$('fr-terminal-count').textContent=d.events.length+' Meldungen';$('fr-terminal-state').textContent=d.online?'MINECRAFT ONLINE':d.starting?'VERBINDET':'BEREIT';}
@@ -1389,7 +1444,7 @@ for(const b of document.querySelectorAll('[data-action]')){
    if(!routes[a])throw new Error('Unbekannter Button-Befehl: '+a);
    const result=await api(routes[a],{},a==='mc-login'?{'x-frozenrun-confirm':'yes'}:{});
    if(a==='mc-login'){
-    if(result?.auth?.userCode){$('auth').classList.remove('hidden');$('authCode').textContent=result.auth.userCode;if(result.auth.verificationUri)$('authLink').href=result.auth.verificationUri;}
+    if(result?.auth?.userCode){$('auth').classList.remove('hidden');$('authCode').textContent=result.auth.userCode;}
     toast(result?.authReady?'Microsoft-Anmeldung ist bereits aktiv.':'Microsoft-Anmeldung gestartet. Bitte den angezeigten Code bestätigen.');
    }else toast(labels[a]+' erfolgreich ausgeführt.');
    await refresh();
@@ -1397,7 +1452,7 @@ for(const b of document.querySelectorAll('[data-action]')){
   finally{b.dataset.busy='0';b.disabled=false;b.textContent=original;}
  });
 }
-$('chatSend').addEventListener('click',async()=>{try{const v=$('chatInput').value.trim();if(!v)throw new Error('Bitte eine Nachricht eingeben.');await api('/api/minecraft/chat',{message:v});$('chatInput').value='';toast(v.startsWith('/')?'Minecraft-Befehl gesendet':'Chatnachricht gesendet');await refresh()}catch(e){toast(e.message)}});
+$('chatSend').addEventListener('click',async()=>{try{const raw=$('chatInput').value.trim();if(!raw)throw new Error('Bitte einen Befehl eingeben.');const v=raw.startsWith('/')?raw:'/'+raw;if(v.length>256)throw new Error('Befehl ist zu lang (max. 256 Zeichen).');await api('/api/minecraft/chat',{message:v});$('chatInput').value='';toast('Minecraft-Befehl gesendet: '+v);await refresh()}catch(e){toast(e.message)}});
 $('moneySend').addEventListener('click',async()=>{try{const v=$('moneyInput').value;await api('/api/minecraft/pay',{amount:
 v});$('moneyInput').value='';toast('Geld gesendet');await refresh()}catch(e){toast(e.message)}});
 $('commandSend').addEventListener('click',async()=>{try{const v=$('commandInput').value;await api('/api/minecraft/command',{
@@ -1909,6 +1964,9 @@ html,body{position:fixed!important;inset:0!important;width:100%!important;height
  const defs=[['overview','Übersicht','Dein FrozenRun auf einen Blick.'],['control','Steuerung','Bot starten, stoppen und Aktionen ausführen.'],['chat','Minecraft-Chat','Nachrichten live lesen und senden.'],['tools','Werkzeuge','Geld senden, Befehle und Ereignisse.'],['terminal','Bot-Terminal','Live-Ausgaben, Verbindungen und Fehler des Bot-Systems.'],['settings','Einstellungen','Darstellung und Verhalten der Desktop-Oberfläche.'],['developer','Entwicklermodus','Technische Übersicht und Zugangsdaten verwalten.']];
  const pageMap={};
  defs.forEach(([id,label,desc],i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',()=>activate(id));nav.appendChild(btn);const page=document.createElement('section');page.className='fr-page'+(i===0?' active':'');page.dataset.page=id;page.innerHTML='<h1>'+label+'</h1><p class="fr-description">'+desc+'</p>';pages.appendChild(page);pageMap[id]={btn,page};});
+ const windowLinks=[['/chat','▤ Minecraft-Chat'],['/terminal','⌁ Bot-Terminal'],['/developer','⌘ Zugangsdaten'],['/world','🌍 3D-Welt'],['/remote-access','📱 Android-Fernzugriff']];
+ const linkHeading=document.createElement('div');linkHeading.className='fr-nav-heading';linkHeading.textContent='Weitere Fenster';nav.appendChild(linkHeading);
+ windowLinks.forEach(([href,label])=>{const link=document.createElement('a');link.href=href;link.textContent=label;link.className='fr-nav-link';nav.appendChild(link);});
  function move(node,id){if(node)pageMap[id].page.appendChild(node);}
  if(top){top.classList.add('fr-topbar');shell.appendChild(top);}
  layout.append(side,main);side.insertBefore(nav,side.querySelector('.fr-side-foot'));main.append(pages);shell.append(layout);root.replaceWith(shell);
@@ -1921,17 +1979,34 @@ html,body{position:fixed!important;inset:0!important;width:100%!important;height
  const settings=document.createElement('div');settings.className='fr-settings';settings.innerHTML=
  '<div class="fr-setting"><div><label for="fr-theme">Farbschema</label><small>Darstellung dieser App auf diesem PC.</small></div><select id="fr-theme"><option value="dark">Dunkel</option><option value="light">Hell</option><option value="system">Systemstandard</option></select></div>'+
  '<div class="fr-setting"><div><label for="fr-density">Abstand</label><small>Bestimmt, wie kompakt die Bedienoberfläche ist.</small></div><select id="fr-density"><option value="normal">Normal</option><option value="compact">Kompakt</option></select></div>'+
+  '<div class="fr-setting"><div><label for="fr-accent">Akzentfarbe</label><small>Farbe für aktive Menüs, Fokus und Aktionen.</small></div><select id="fr-accent"><option value="blue">Ozeanblau</option><option value="violet">Violett</option><option value="mint">Mint</option><option value="orange">Orange</option><option value="rose">Rosé</option></select></div>'+
+  '<div class="fr-setting"><div><label for="fr-sidebar-width">Seitenleistenbreite</label><small>190 bis 320 Pixel.</small></div><input id="fr-sidebar-width" type="range" min="190" max="320" step="5" value="245"></div>'+
+  '<div class="fr-setting"><div><label for="fr-font-scale">Schriftgröße</label><small>Skaliert die Oberfläche.</small></div><select id="fr-font-scale"><option value="0.9">Klein</option><option value="1">Normal</option><option value="1.1">Groß</option><option value="1.2">Sehr groß</option></select></div>'+
+  '<div class="fr-setting"><div><label for="fr-radius">Eckenradius</label><small>Form der Karten und Eingabefelder.</small></div><input id="fr-radius" type="range" min="8" max="24" step="2" value="13"></div>'+
  '<p class="fr-settings-note">Diese Einstellungen verändern nur die Darstellung. Minecraft-Serverdaten, Kontodaten und Autostart werden hier nicht verändert.</p>';
  pageMap.settings.page.appendChild(settings);
  const theme=document.getElementById('fr-theme'),density=document.getElementById('fr-density');
- function setTheme(v){document.querySelector('.fr-shell').dataset.frTheme=v;}
- function setDensity(v){document.querySelector('.fr-shell').dataset.density=v;}
- try{theme.value=localStorage.getItem('frozenrun.theme')||'dark';density.value=localStorage.getItem('frozenrun.density')||'normal';}catch{}
- setTheme(theme.value);setDensity(density.value);
- theme.addEventListener('change',()=>{setTheme(theme.value);try{localStorage.setItem('frozenrun.theme',theme.value)}catch{}});
- density.addEventListener('change',()=>{setDensity(density.value);try{localStorage.setItem('frozenrun.density',density.value)}catch{}});
+ const accent=document.getElementById('fr-accent'),sidebarWidth=document.getElementById('fr-sidebar-width'),fontScale=document.getElementById('fr-font-scale'),radius=document.getElementById('fr-radius');
+ const shellElement=document.querySelector('.fr-shell');
+ const accentPalette={blue:'#648dff',violet:'#a477ff',mint:'#48d6a1',orange:'#f2a65a',rose:'#ff718b'};
+ function persist(key,value){try{localStorage.setItem('frozenrun.'+key,String(value))}catch{}}
+ function setTheme(v){const effective=v==='system'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):v;shellElement.dataset.frTheme=effective;}
+ function setDensity(v){shellElement.dataset.density=v;}
+ function setAccent(v){shellElement.style.setProperty('--fr-accent',accentPalette[v]||accentPalette.blue);}
+ function setSidebarWidth(v){shellElement.style.setProperty('--fr-sidebar-width',Math.max(190,Math.min(320,Number(v)||245))+'px');}
+ function setFontScale(v){const scale=Math.max(.9,Math.min(1.2,Number(v)||1));shellElement.style.fontSize=Math.round(14*scale)+'px';}
+ function setRadius(v){shellElement.style.setProperty('--fr-radius',Math.max(8,Math.min(24,Number(v)||13))+'px');}
+ try{theme.value=localStorage.getItem('frozenrun.theme')||'dark';density.value=localStorage.getItem('frozenrun.density')||'normal';accent.value=localStorage.getItem('frozenrun.accent')||'blue';sidebarWidth.value=localStorage.getItem('frozenrun.sidebarWidth')||'245';fontScale.value=localStorage.getItem('frozenrun.fontScale')||'1';radius.value=localStorage.getItem('frozenrun.radius')||'13';}catch{}
+ setTheme(theme.value);setDensity(density.value);setAccent(accent.value);setSidebarWidth(sidebarWidth.value);setFontScale(fontScale.value);setRadius(radius.value);
+ theme.addEventListener('change',()=>{setTheme(theme.value);persist('theme',theme.value)});
+ density.addEventListener('change',()=>{setDensity(density.value);persist('density',density.value)});
+ accent.addEventListener('change',()=>{setAccent(accent.value);persist('accent',accent.value)});
+ sidebarWidth.addEventListener('input',()=>{setSidebarWidth(sidebarWidth.value);persist('sidebarWidth',sidebarWidth.value)});
+ fontScale.addEventListener('change',()=>{setFontScale(fontScale.value);persist('fontScale',fontScale.value)});
+ radius.addEventListener('input',()=>{setRadius(radius.value);persist('radius',radius.value)});
+ if(window.matchMedia){window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{if(theme.value==='system')setTheme('system')});}
  const style=document.createElement('style');style.textContent='.fr-shell[data-density="compact"] .fr-main{padding:12px}.fr-shell[data-density="compact"] .fr-page .card,.fr-shell[data-density="compact"] .fr-page #control,.fr-shell[data-density="compact"] .fr-page #chatPanel,.fr-shell[data-density="compact"] .fr-page #moneyPanel,.fr-shell[data-density="compact"] .fr-page #commandPanel,.fr-shell[data-density="compact"] .fr-page #eventsPanel{padding:10px!important}.fr-shell[data-fr-theme="light"]{background:#e8edf7!important;color:#17233a!important}.fr-shell[data-fr-theme="light"] .fr-topbar,.fr-shell[data-fr-theme="light"] .fr-side{background:#e1e8f4!important;color:#17233a!important}.fr-shell[data-fr-theme="light"] .fr-main{background:#edf2fa!important}.fr-shell[data-fr-theme="light"] .fr-page h1{color:#17233a}.fr-shell[data-fr-theme="light"] .fr-page .card,.fr-shell[data-fr-theme="light"] .fr-page #control,.fr-shell[data-fr-theme="light"] .fr-page #chatPanel,.fr-shell[data-fr-theme="light"] .fr-page #moneyPanel,.fr-shell[data-fr-theme="light"] .fr-page #commandPanel,.fr-shell[data-fr-theme="light"] .fr-page #eventsPanel,.fr-shell[data-fr-theme="light"] .fr-setting{background:#fff!important;color:#17233a!important;border-color:#c5d0e2!important}.fr-shell[data-fr-theme="light"] .fr-setting label,.fr-shell[data-fr-theme="light"] .fr-page h2{color:#17233a}.fr-shell[data-fr-theme="light"] .fr-nav button{background:#fff;color:#17233a;border-color:#c5d0e2}.fr-shell[data-fr-theme="light"] .fr-nav button.active{background:#315cba;color:#fff}.fr-shell[data-fr-theme="light"] .fr-side #statusGrid .card{background:#fff!important;color:#17233a}.fr-shell[data-fr-theme="light"] .fr-side #statusGrid .value{color:#17233a}';document.head.appendChild(style);
- const layoutFix=document.createElement('style');layoutFix.textContent='.fr-config-card{margin-top:14px!important}.fr-config-card h2{margin-top:0}.fr-config-note{color:#9eafd0;line-height:1.55}.fr-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}.fr-config-grid label{display:flex;flex-direction:column;gap:6px;min-width:0;color:#dbe5ff;font-size:12px;font-weight:750}.fr-config-grid input{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #354969;border-radius:9px;background:#0b1425;color:#f4f7ff;font:inherit}.fr-config-grid input:focus,.fr-terminal-command input:focus{outline:2px solid #7899ff;outline-offset:1px}.fr-config-actions{display:flex;flex-wrap:wrap;gap:10px}.fr-config-message{margin:10px 0;color:#9fc0ff;font-size:13px}.fr-config-card a.btn{display:inline-block;text-decoration:none;margin-top:8px}.fr-page[data-page=terminal] #commandPanel{margin-top:12px!important}.fr-page[data-page=terminal] #commandPanel .forms{grid-template-columns:minmax(0,1fr) auto!important}.fr-page[data-page=chat] #chatPanel{display:flex;flex-direction:column;min-height:0}.fr-page[data-page=chat] #chat{height:min(62vh,680px);min-height:260px;max-height:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;background:#0b1425;border:1px solid #2d3f60;border-radius:12px;padding:14px}.fr-page[data-page=chat] #chat .line{display:block;max-width:100%;padding:8px 10px;margin:0 0 7px;border:1px solid #263957;border-radius:10px;background:#121e33;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;line-height:1.45}.fr-page[data-page=chat] #chat .time{display:inline-block;margin-right:6px;color:#8da0c3;font-size:11px}.fr-page[data-page=chat] #chat .name{color:#8eb1ff}.fr-page[data-page=chat] #chat .chat-separator{color:#8da0c3}.fr-page[data-page=chat] #chat .chat-message{color:#f0f4ff}.fr-page[data-page=chat] #chatPanel .forms{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;margin-top:12px}.fr-page[data-page=chat] #chatInput{min-width:0;min-height:44px;background:#0b1425;color:#f3f6ff;border:1px solid #354969;border-radius:10px;padding:10px 12px}.fr-page[data-page=chat] #chatSend{min-height:44px;border:0;border-radius:10px;background:#567ff0;color:white;padding:10px 18px}.fr-main,.fr-pages,.fr-page{min-width:0!important}.fr-page:not(.active){display:none!important}.fr-page.active{display:block!important}@media(max-width:680px){.fr-config-grid{grid-template-columns:1fr}.fr-page[data-page=chat] #chat{height:52vh;min-height:220px}.fr-page[data-page=chat] #chatPanel .forms{grid-template-columns:minmax(0,1fr) auto}}.fr-layout{grid-template-columns:minmax(210px,245px) minmax(0,1fr)!important;gap:0!important}.fr-side{display:flex!important;flex-direction:column!important;gap:12px!important;min-width:0!important;overflow-x:hidden!important}.fr-side .fr-nav{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:7px!important;margin:4px 0 0!important;min-width:0!important}.fr-side .fr-nav button{width:100%!important;min-width:0!important;min-height:42px!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.35!important;padding:10px 12px!important}.fr-main{min-width:0!important;min-height:0!important;overflow:auto!important}.fr-page{min-width:0!important}.fr-terminal-card{min-width:0;background:#17243d;border:1px solid #344767;border-radius:13px;padding:16px;color:#e8edff}.fr-terminal-head,.fr-terminal-foot{display:flex;justify-content:space-between;align-items:center;gap:12px}.fr-terminal-head h2{margin:0;color:#fff}.fr-terminal-head p{margin:4px 0 12px;color:#9eafd0;font-size:12px}.fr-terminal-state{flex:none;padding:5px 9px;border:1px solid #45618c;border-radius:20px;color:#9fc0ff;font-size:10px;font-weight:800}.fr-terminal-output{height:min(58vh,520px);min-height:240px;overflow:auto;overscroll-behavior:contain;padding:12px;border:1px solid #2d3f60;border-radius:9px;background:#070d18;color:#dce7ff;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}.fr-terminal-line{display:grid;grid-template-columns:72px 66px minmax(0,1fr);gap:9px;padding:3px 0;border-bottom:1px solid #ffffff0b;overflow-wrap:anywhere;white-space:pre-wrap}.fr-terminal-time{color:#7488ad}.fr-terminal-type{font-weight:800;color:#80a8ff}.fr-terminal-line.error .fr-terminal-type{color:#ff8299}.fr-terminal-line.success .fr-terminal-type{color:#55d9a8}.fr-terminal-line.warning .fr-terminal-type{color:#f3c66e}.fr-terminal-empty{color:#8293b5;padding:8px}.fr-terminal-foot{margin-top:10px;color:#9eafd0;font-size:12px}.fr-side .fr-side-foot{margin-top:auto!important;padding-top:12px;line-height:1.45}@media(max-width:850px){.fr-layout{grid-template-columns:190px minmax(0,1fr)!important}.fr-side{padding:12px 9px!important}.fr-side .fr-nav button{font-size:12px!important;padding:9px!important}}@media(max-width:680px){.fr-layout{grid-template-columns:1fr!important;grid-template-rows:auto minmax(0,1fr)!important}.fr-side{border-right:0!important;border-bottom:1px solid #293653!important;padding:9px!important}.fr-side .fr-nav{flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;padding-bottom:4px!important}.fr-side .fr-nav button{width:auto!important;flex:0 0 auto!important;white-space:nowrap!important;min-height:38px!important}.fr-side #statusGrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}.fr-side .fr-side-foot{display:none!important}.fr-main{padding:12px!important}.fr-terminal-output{height:48vh;min-height:200px}.fr-terminal-line{grid-template-columns:58px 54px minmax(0,1fr);gap:6px;font-size:11px}}';document.head.appendChild(layoutFix);
+ const layoutFix=document.createElement('style');layoutFix.textContent='.fr-shell{--fr-sidebar-width:245px;--fr-radius:13px}.fr-side .fr-nav-heading{margin:12px 4px 2px;color:#7f93b8;font-size:10px;font-weight:850;letter-spacing:.14em;text-transform:uppercase}.fr-side .fr-nav-link{display:block;width:100%;min-width:0;padding:10px 12px;border:1px solid transparent;border-radius:10px;color:#b8c5e0;text-decoration:none;font-weight:750;line-height:1.35;overflow-wrap:anywhere}.fr-side .fr-nav-link:hover,.fr-side .fr-nav-link:focus-visible{color:white;background:color-mix(in srgb,var(--fr-accent,#648dff) 18%,transparent);border-color:var(--fr-accent,#648dff);outline:none}.fr-nav button.active{background:color-mix(in srgb,var(--fr-accent,#648dff) 20%,transparent)!important;border-color:var(--fr-accent,#648dff)!important}.fr-nav button:focus-visible,.fr-nav-link:focus-visible{outline:2px solid var(--fr-accent,#648dff);outline-offset:2px}.fr-page .card,.fr-page #control,.fr-page #chatPanel,.fr-page #moneyPanel,.fr-page #commandPanel,.fr-page #eventsPanel,.fr-setting{border-radius:var(--fr-radius,13px)!important}.fr-page .btn.primary,.fr-page button.primary{background:var(--fr-accent,#648dff)!important;border-color:var(--fr-accent,#648dff)!important}.fr-shell .fr-main{font-size:inherit}.fr-shell .fr-page{overflow-wrap:anywhere}.fr-shell .fr-setting{min-width:0}.fr-shell .fr-setting>div{min-width:0}.fr-shell .fr-setting select,.fr-shell .fr-setting input{max-width:min(100%,260px);min-width:120px}.fr-shell .fr-setting input[type=range]{accent-color:var(--fr-accent,#648dff)}.fr-shell .fr-main,.fr-shell .fr-pages,.fr-shell .fr-page,.fr-shell .fr-layout,.fr-shell .fr-side{box-sizing:border-box;min-width:0}.fr-shell .fr-main{overflow:auto;overscroll-behavior:contain}.fr-shell .fr-page.active{min-width:0;max-width:100%;}.fr-config-card{margin-top:14px!important}.fr-config-card h2{margin-top:0}.fr-config-note{color:#9eafd0;line-height:1.55}.fr-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}.fr-config-grid label{display:flex;flex-direction:column;gap:6px;min-width:0;color:#dbe5ff;font-size:12px;font-weight:750}.fr-config-grid input{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #354969;border-radius:9px;background:#0b1425;color:#f4f7ff;font:inherit}.fr-config-grid input:focus,.fr-terminal-command input:focus{outline:2px solid #7899ff;outline-offset:1px}.fr-config-actions{display:flex;flex-wrap:wrap;gap:10px}.fr-config-message{margin:10px 0;color:#9fc0ff;font-size:13px}.fr-config-card a.btn{display:inline-block;text-decoration:none;margin-top:8px}.fr-page[data-page=terminal] #commandPanel{margin-top:12px!important}.fr-page[data-page=terminal] #commandPanel .forms{grid-template-columns:minmax(0,1fr) auto!important}.fr-page[data-page=chat] #chatPanel{display:flex;flex-direction:column;min-height:0}.fr-page[data-page=chat] #chat{height:min(62vh,680px);min-height:260px;max-height:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;background:#0b1425;border:1px solid #2d3f60;border-radius:12px;padding:14px}.fr-page[data-page=chat] #chat .line{display:block;max-width:100%;padding:8px 10px;margin:0 0 7px;border:1px solid #263957;border-radius:10px;background:#121e33;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;line-height:1.45}.fr-page[data-page=chat] #chat .time{display:inline-block;margin-right:6px;color:#8da0c3;font-size:11px}.fr-page[data-page=chat] #chat .name{color:#8eb1ff}.fr-page[data-page=chat] #chat .chat-separator{color:#8da0c3}.fr-page[data-page=chat] #chat .chat-message{color:#f0f4ff}.fr-page[data-page=chat] #chatPanel .forms{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;margin-top:12px}.fr-page[data-page=chat] #chatInput{min-width:0;min-height:44px;background:#0b1425;color:#f3f6ff;border:1px solid #354969;border-radius:10px;padding:10px 12px}.fr-page[data-page=chat] #chatSend{min-height:44px;border:0;border-radius:10px;background:#567ff0;color:white;padding:10px 18px}.fr-main,.fr-pages,.fr-page{min-width:0!important}.fr-page:not(.active){display:none!important}.fr-page.active{display:block!important}@media(max-width:680px){.fr-config-grid{grid-template-columns:1fr}.fr-page[data-page=chat] #chat{height:52vh;min-height:220px}.fr-page[data-page=chat] #chatPanel .forms{grid-template-columns:minmax(0,1fr) auto}}.fr-layout{grid-template-columns:minmax(190px,var(--fr-sidebar-width,245px)) minmax(0,1fr)!important;gap:0!important}.fr-side{display:flex!important;flex-direction:column!important;gap:12px!important;min-width:0!important;overflow-x:hidden!important}.fr-side .fr-nav{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:7px!important;margin:4px 0 0!important;min-width:0!important}.fr-side .fr-nav button{width:100%!important;min-width:0!important;min-height:42px!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.35!important;padding:10px 12px!important}.fr-main{min-width:0!important;min-height:0!important;overflow:auto!important}.fr-page{min-width:0!important}.fr-terminal-card{min-width:0;background:#17243d;border:1px solid #344767;border-radius:13px;padding:16px;color:#e8edff}.fr-terminal-head,.fr-terminal-foot{display:flex;justify-content:space-between;align-items:center;gap:12px}.fr-terminal-head h2{margin:0;color:#fff}.fr-terminal-head p{margin:4px 0 12px;color:#9eafd0;font-size:12px}.fr-terminal-state{flex:none;padding:5px 9px;border:1px solid #45618c;border-radius:20px;color:#9fc0ff;font-size:10px;font-weight:800}.fr-terminal-output{height:min(58vh,520px);min-height:240px;overflow:auto;overscroll-behavior:contain;padding:12px;border:1px solid #2d3f60;border-radius:9px;background:#070d18;color:#dce7ff;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}.fr-terminal-line{display:grid;grid-template-columns:72px 66px minmax(0,1fr);gap:9px;padding:3px 0;border-bottom:1px solid #ffffff0b;overflow-wrap:anywhere;white-space:pre-wrap}.fr-terminal-time{color:#7488ad}.fr-terminal-type{font-weight:800;color:#80a8ff}.fr-terminal-line.error .fr-terminal-type{color:#ff8299}.fr-terminal-line.success .fr-terminal-type{color:#55d9a8}.fr-terminal-line.warning .fr-terminal-type{color:#f3c66e}.fr-terminal-empty{color:#8293b5;padding:8px}.fr-terminal-foot{margin-top:10px;color:#9eafd0;font-size:12px}.fr-side .fr-side-foot{margin-top:auto!important;padding-top:12px;line-height:1.45}@media(max-width:850px){.fr-layout{grid-template-columns:190px minmax(0,1fr)!important}.fr-side{padding:12px 9px!important}.fr-side .fr-nav button{font-size:12px!important;padding:9px!important}}@media(max-width:680px){.fr-layout{grid-template-columns:1fr!important;grid-template-rows:auto minmax(0,1fr)!important}.fr-side{border-right:0!important;border-bottom:1px solid #293653!important;padding:9px!important}.fr-side .fr-nav{flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;padding-bottom:4px!important}.fr-side .fr-nav button{width:auto!important;flex:0 0 auto!important;white-space:nowrap!important;min-height:38px!important}.fr-side #statusGrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}.fr-side .fr-side-foot{display:none!important}.fr-main{padding:12px!important}.fr-terminal-output{height:48vh;min-height:200px}.fr-terminal-line{grid-template-columns:58px 54px minmax(0,1fr);gap:6px;font-size:11px}}';document.head.appendChild(layoutFix);
  const terminalEnd=document.getElementById('fr-terminal-end');if(terminalEnd)terminalEnd.addEventListener('click',()=>{const out=document.getElementById('fr-terminal-output');if(out)out.scrollTop=out.scrollHeight});
  const configForm=document.getElementById('fr-config-form'),configStatus=document.getElementById('fr-config-status'),configNotice=document.getElementById('fr-config-unavailable'),configSave=document.getElementById('fr-config-save'),configRestart=document.getElementById('fr-config-restart');
  const desktopApi=window.frozenRunDesktop;
@@ -1992,6 +2067,24 @@ if (req.method === "GET" && (url === "/terminal" || url === "/terminal/")) {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" });
     return res.end(page);
   } catch (err) { return json(res, 404, { ok: false, error: "FrozenRun Bot-Terminal fehlt." }); }
+}
+if (req.method === "GET" && (url === "/remote-access" || url === "/remote-access/")) {
+  if (!getSession(req)) { res.writeHead(302, { Location: "/login?next=%2Fremote-access" }); return res.end(); }
+  try {
+    const page = fs.readFileSync(path.join(__dirname, "desktop", "ui", "remote-access.html"), "utf8");
+    const nonce = crypto.randomBytes(18).toString("base64");
+    const html = page.replaceAll("__FROZENRUN_CSP_NONCE__", nonce);
+    if (html === page) throw new Error("CSP nonce placeholder is missing.");
+    res.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "X-Frame-Options": "DENY",
+      "Content-Security-Policy": "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
+    });
+    return res.end(html);
+  } catch { return json(res, 404, { ok: false, error: "Fernzugriff-Seite fehlt." }); }
 }
 if (req.method === "GET" && (url === "/developer" || url === "/developer/")) {
   if (!getSession(req)) { res.writeHead(302, { Location: "/login?next=%2Fdeveloper" }); return res.end(); }
@@ -2067,6 +2160,45 @@ return res.end(dashboard);
 } catch (err) {
 return json(res, 404, { ok: false, error: "FrozenRun 4.0 Dashboard-Datei fehlt." });
 }
+}
+// Native Android API: getrennte Bearer-Authentifizierung, ausschließlich über HTTPS.
+if (url.startsWith("/api/remote/")) {
+  if (!requireRemoteToken(req, res)) return;
+  if (req.method === "GET" && url === "/api/remote/status") return json(res, 200, remotePublicStatus());
+  if (req.method === "GET" && url === "/api/remote/metrics") {
+    const memory = process.memoryUsage();
+    const totalMemory = os.totalmem();
+    const freeMemory = os.freemem();
+    return json(res, 200, {
+      ok: true,
+      sampledAt: cpuMetrics.sampledAt,
+      cpu: { ...cpuMetrics },
+      memory: {
+        processRssBytes: memory.rss,
+        processHeapUsedBytes: memory.heapUsed,
+        systemTotalBytes: totalMemory,
+        systemFreeBytes: freeMemory,
+        systemUsedPercent: totalMemory > 0 ? Math.round((1 - freeMemory / totalMemory) * 1000) / 10 : null
+      },
+      host: { platform: process.platform, architecture: process.arch, uptimeSeconds: os.uptime() }
+    });
+  }
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Methode nicht erlaubt." });
+  try {
+    if (url === "/api/remote/start") minecraftStarten();
+    else if (url === "/api/remote/stop") minecraftStoppen();
+    else if (url === "/api/remote/reconnect") minecraftNeuVerbinden();
+    else if (url === "/api/remote/chat") {
+      const body = await readJson(req);
+      const message = sanitizeChatMessage(body.message);
+      if (!message) return json(res, 400, { ok: false, error: "Nachricht ist leer." });
+      if (message.length > 256) return json(res, 400, { ok: false, error: "Nachricht ist zu lang (max. 256 Zeichen)." });
+      await sendChatMessage(message);
+    } else return json(res, 404, { ok: false, error: "Nicht gefunden." });
+    return json(res, 200, remotePublicStatus());
+  } catch (err) {
+    return json(res, 400, { ok: false, error: err?.message || "Aktion fehlgeschlagen." });
+  }
 }
 if (req.method === "POST" && url === "/api/login") {
 if (loginRateLimited(req)) return json(res, 429, { ok: false, error: "Zu viele Login-Versuche. Warte eine Minute." });
