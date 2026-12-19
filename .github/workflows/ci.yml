@@ -2,7 +2,7 @@ name: FrozenRun CI
 
 on:
   push:
-    branches: [main, frozenrun-performance-3.0.5]
+    branches: [main, frozenrun-performance-3.0.5, release/desktop-design-update]
   pull_request:
     branches: [main]
 
