@@ -2115,6 +2115,15 @@ if (req.method === "GET" && (url === "/world" || url === "/world/")) {
     return json(res, 404, { ok: false, error: "FrozenRun 3D-Weltansicht fehlt." });
   }
 }
+if (req.method === "GET" && url === "/app-icon.svg") {
+  try {
+    const icon = fs.readFileSync(path.join(__dirname, "app-icon.svg"));
+    res.writeHead(200, { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
+    return res.end(icon);
+  } catch {
+    return json(res, 404, { ok: false, error: "FrozenRun-App-Symbol fehlt." });
+  }
+}
 if (req.method === "GET" && (url === "/v4" || url === "/v4/")) {
   if (!getSession(req)) {
     res.writeHead(302, { Location: "/login?next=%2Fv4" });
