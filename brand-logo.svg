@@ -1,23 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 225" role="img" aria-labelledby="title desc">
-<title id="title">Block Bande</title><desc id="desc">Blau-rotes Block Bande Logo mit gelbem Sternenbanner</desc>
-<defs>
- <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#28d8ff"/><stop offset=".55" stop-color="#0796e9"/><stop offset="1" stop-color="#0067c8"/></linearGradient>
- <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff303b"/><stop offset=".6" stop-color="#ed0018"/><stop offset="1" stop-color="#a90016"/></linearGradient>
- <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffdc28"/><stop offset="1" stop-color="#eaa900"/></linearGradient>
- <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur in="SourceAlpha" stdDeviation="3"/><feOffset dx="3" dy="5"/><feComponentTransfer><feFuncA type="linear" slope=".8"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-</defs>
-<rect width="1000" height="225" fill="none"/>
-<g filter="url(#shadow)" font-family="Impact, Haettenschweiler, 'Arial Black', sans-serif" font-weight="1000" font-style="italic" stroke="#111827" stroke-width="11" stroke-linejoin="round" paint-order="stroke fill">
- <text x="24" y="132" font-size="136" letter-spacing="-7" fill="url(#blue)">BLOCK</text>
- <text x="496" y="132" font-size="136" letter-spacing="-7" fill="url(#red)">BANDE</text>
-</g>
-<path d="M280 151 L720 151 L686 218 L314 218 Z" fill="#111827" opacity=".8"/>
-<path d="M292 148 L708 148 L675 211 L325 211 Z" fill="url(#gold)" stroke="#171717" stroke-width="6" stroke-linejoin="round"/>
-<g fill="#fff" stroke="#a66d00" stroke-width="2">
- <path d="M365 158 l8 16 18 2 -13 12 4 18 -17 -9 -16 9 3 -18 -13 -12 18 -2z"/>
- <path d="M430 158 l8 16 18 2 -13 12 4 18 -17 -9 -16 9 3 -18 -13 -12 18 -2z"/>
- <path d="M495 158 l8 16 18 2 -13 12 4 18 -17 -9 -16 9 3 -18 -13 -12 18 -2z"/>
- <path d="M560 158 l8 16 18 2 -13 12 4 18 -17 -9 -16 9 3 -18 -13 -12 18 -2z" fill="#a66d00"/>
- <path d="M625 158 l8 16 18 2 -13 12 4 18 -17 -9 -16 9 3 -18 -13 -12 18 -2z" fill="#a66d00"/>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" role="img" aria-labelledby="title desc">
+<title id="title">FrozenRun</title><desc id="desc">FrozenRun – eisiges Bergsymbol mit cyanfarbenem Schriftzug</desc>
+<defs><linearGradient id="ice" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f0fdff"/><stop offset=".48" stop-color="#83e9fb"/><stop offset="1" stop-color="#3d9ee5"/></linearGradient><linearGradient id="mount" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1c4777"/><stop offset="1" stop-color="#0b1b34"/></linearGradient></defs>
+<g transform="translate(14 12)"><rect width="190" height="190" rx="42" fill="#0b1830" stroke="#4fdcf3" stroke-width="7"/><path d="m20 150 54-91 35 54 22-33 42 70Z" fill="url(#mount)" stroke="#82eaff" stroke-width="6" stroke-linejoin="round"/><path d="m74 59 19 32-19-5-14 15-12-2Zm57 21 15 22-15-4-10 10-10-2Z" fill="#f3fdff"/><path d="M22 151h146" stroke="#55dff5" stroke-width="7" stroke-linecap="round"/></g>
+<text x="235" y="139" font-family="Segoe UI,Arial,sans-serif" font-size="104" font-weight="900" letter-spacing="-5" fill="url(#ice)">FrozenRun</text>
+<path d="M240 165h615" stroke="#3fcde9" stroke-width="5" stroke-linecap="round" opacity=".75"/>
 </svg>
