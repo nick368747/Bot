@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="96" fill="#edf1ff"/>
-<rect x="36" y="36" width="440" height="440" rx="70" fill="#fff" stroke="#171717" stroke-width="20"/>
-<path d="M132 125h116c82 0 82 112 0 112H132z" fill="#3274e8" stroke="#171717" stroke-width="15"/>
-<path d="M132 237h132c88 0 88 124 0 124H132z" fill="#e94754" stroke="#171717" stroke-width="15"/>
-<path d="M132 125v236" stroke="#171717" stroke-width="18" stroke-linecap="round"/>
-<text x="330" y="425" font-family="system-ui,sans-serif" font-size="48" font-weight="900" text-anchor="middle" fill="#171717">BB</text>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#142d58"/><stop offset="1" stop-color="#080d1b"/></linearGradient><linearGradient id="ice" x2="0" y2="1"><stop stop-color="#e7fbff"/><stop offset=".55" stop-color="#65dff4"/><stop offset="1" stop-color="#2588cf"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/><circle cx="380" cy="120" r="52" fill="#8deeff" opacity=".14"/>
+<path d="M56 374 190 156l76 118 58-82 132 182Z" fill="#173f70" stroke="#8beaff" stroke-width="12" stroke-linejoin="round"/>
+<path d="m190 156 43 67-35-9-24 23-19-3Zm134 36 32 45-31-8-21 20-20-4Z" fill="#f3fdff"/>
+<path d="M56 374h400v54H56z" fill="#0b1c35"/><path d="M112 408h288" stroke="#55d9f2" stroke-width="10" stroke-linecap="round"/>
+<path d="M196 308v-36h34v36h-34m52 0v-36h34v36h-34" fill="#0a1a31"/><path d="M180 342h128" stroke="#a8f4ff" stroke-width="10" stroke-linecap="round"/>
 </svg>
