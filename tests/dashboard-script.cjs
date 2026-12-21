@@ -114,6 +114,19 @@ if (!server.includes("Nur Befehle mit / sind erlaubt.") || !server.includes("Nur
 if (!server.includes('commandOutput: commandOutput || ""') || !server.includes("Minecraft-Befehl ausgeführt: ")) {
   throw new Error("Minecraft command output must be returned by the API and written to the event log");
 }
+const minecraftConnect = server.slice(server.indexOf("function minecraftVerbinden()"), server.indexOf("function minecraftStarten()"));
+const firstConnectingReset = minecraftConnect.indexOf("connecting = false;");
+const startGameHandler = minecraftConnect.indexOf('client.on("start_game"');
+if (firstConnectingReset < 0 || startGameHandler < 0 || firstConnectingReset < startGameHandler ||
+    !minecraftConnect.includes("minecraftConnectTimeout = setTimeout") ||
+    !minecraftConnect.includes("clearMinecraftConnectTimeout();")) {
+  throw new Error("Minecraft start must remain in connecting state until start_game and have a bounded timeout");
+}
+if (!server.includes('writeDiagnosticLog("UNHANDLED REJECTION", err)') ||
+    !desktopMain.includes('mainWindow.webContents.on("render-process-gone"') ||
+    !desktopMain.includes('app.on("child-process-gone"')) {
+  throw new Error("Desktop must retain diagnostics for unexpected runtime or renderer crashes");
+}
 for (const route of ["/api/remote/status", "/api/remote/metrics", "/api/remote/start", "/api/remote/stop", "/api/remote/reconnect", "/api/remote/chat"]) {
   if (!server.includes(route)) throw new Error("Missing Android remote API route: " + route);
 }
