@@ -1381,7 +1381,7 @@ AFK</button><button class="btn" data-action="run"><span aria-hidden="true">➜</
 stoppen</button><button class="btn" data-action="mc-login" type="button">MC Anmeldung</button>
 </div></div>
 <div class="card section" id="chatPanel"><h2>Minecraft-Chat</h2><div id="chat" class="chat"></div><div class="forms" style="margin-top:
-10px"><input id="chatInput" maxlength="256" placeholder="Befehl, z. B. say Hallo oder /spawn"><button class="btn primary"
+10px"><input id="chatInput" maxlength="256" placeholder="/spawn oder /say Hallo"><button class="btn primary"
 id="chatSend">Senden</button></div></div>
 <div class="card section" id="moneyPanel"><h2>Geld senden</h2><div class="forms"><input id="moneyInput" inputmode="decimal"
 placeholder="Betrag, z. B. 500"><button class="btn primary" id="moneySend">Senden</button></div><div class="sub"
@@ -1453,7 +1453,7 @@ for(const b of document.querySelectorAll('[data-action]')){
   finally{b.dataset.busy='0';b.disabled=false;b.textContent=original;}
  });
 }
-$('chatSend').addEventListener('click',async()=>{try{const value=$('chatInput').value.trim();if(!value)throw new Error('Bitte eine Nachricht eingeben.');if(value.length>256)throw new Error('Nachricht ist zu lang (max. 256 Zeichen).');await api('/api/minecraft/chat',{message:value});$('chatInput').value='';toast(value.startsWith('/')?'Minecraft-Befehl gesendet: '+value:'Chatnachricht gesendet');await refresh()}catch(e){toast(e.message)}});
+$('chatSend').addEventListener('click',async()=>{try{const value=$('chatInput').value.trim();if(!value)throw new Error('Bitte einen /Befehl eingeben.');if(!value.startsWith('/'))throw new Error('Nur Befehle mit / sind erlaubt.');if(value.length>256)throw new Error('Befehl ist zu lang (max. 256 Zeichen).');await api('/api/minecraft/chat',{message:value});$('chatInput').value='';toast('Minecraft-Befehl gesendet: '+value);await refresh()}catch(e){toast(e.message)}});
 $('moneySend').addEventListener('click',async()=>{try{const v=$('moneyInput').value;await api('/api/minecraft/pay',{amount:
 v});$('moneyInput').value='';toast('Geld gesendet');await refresh()}catch(e){toast(e.message)}});
 $('commandSend').addEventListener('click',async()=>{try{const v=$('commandInput').value;await api('/api/minecraft/command',{
@@ -2203,9 +2203,10 @@ if (url.startsWith("/api/remote/")) {
     else if (url === "/api/remote/chat") {
       const body = await readJson(req);
       const message = sanitizeChatMessage(body.message);
-      if (!message) return json(res, 400, { ok: false, error: "Nachricht ist leer." });
-      if (message.length > 256) return json(res, 400, { ok: false, error: "Nachricht ist zu lang (max. 256 Zeichen)." });
-      await sendChatMessage(message);
+      if (!message) return json(res, 400, { ok: false, error: "Befehl ist leer." });
+      if (message.length > 256) return json(res, 400, { ok: false, error: "Befehl ist zu lang (max. 256 Zeichen)." });
+      if (!message.startsWith("/")) return json(res, 400, { ok: false, error: "Nur Minecraft-Befehle mit / sind erlaubt." });
+      await sendCommand(message);
     } else return json(res, 404, { ok: false, error: "Nicht gefunden." });
     return json(res, 200, remotePublicStatus());
   } catch (err) {
@@ -2417,10 +2418,10 @@ return json(res, 200, publicStatus());
 if (url === "/api/minecraft/chat") {
 const body = await readJson(req);
 const message = sanitizeChatMessage(body.message);
-if (!message) return json(res, 400, { ok: false, error: "Nachricht ist leer." });
-if (message.length > 256) return json(res, 400, { ok: false, error: "Nachricht ist zu lang (max. 256 Zeichen)." });
-if (message.startsWith("/")) await sendCommand(message);
-else await sendChatMessage(message);
+if (!message) return json(res, 400, { ok: false, error: "Befehl ist leer." });
+if (message.length > 256) return json(res, 400, { ok: false, error: "Befehl ist zu lang (max. 256 Zeichen)." });
+if (!message.startsWith("/")) return json(res, 400, { ok: false, error: "Nur Minecraft-Befehle mit / sind erlaubt." });
+await sendCommand(message);
 return json(res, 200, publicStatus());
 }
 if (url === "/api/minecraft/command") {
