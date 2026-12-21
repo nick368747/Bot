@@ -5,6 +5,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const server = read("index.js");
+const packageJson = JSON.parse(read("package.json"));
 const dashboardSecurityUi = read("desktop/ui/index.html");
 const terminalUi = read("desktop/ui/terminal.html");
 if (/\.innerHTML\s*=/.test(terminalUi) || !terminalUi.includes("box.replaceChildren()") || !terminalUi.includes("message.textContent=String(event.message??\"\")")) {
@@ -114,12 +115,17 @@ if (!server.includes("Nur Befehle mit / sind erlaubt.") || !server.includes("Nur
 if (!server.includes('commandOutput: commandOutput || ""') || !server.includes("Minecraft-Befehl ausgeführt: ")) {
   throw new Error("Minecraft command output must be returned by the API and written to the event log");
 }
+if (packageJson.dependencies["bedrock-protocol"] !== "3.62.0") {
+  throw new Error("Minecraft Bedrock 1.26.70 protocol support must use bedrock-protocol 3.62.0");
+}
 const minecraftConnect = server.slice(server.indexOf("function minecraftVerbinden()"), server.indexOf("function minecraftStarten()"));
 const firstConnectingReset = minecraftConnect.indexOf("connecting = false;");
 const startGameHandler = minecraftConnect.indexOf('client.on("start_game"');
 if (firstConnectingReset < 0 || startGameHandler < 0 || firstConnectingReset < startGameHandler ||
     !minecraftConnect.includes("minecraftConnectTimeout = setTimeout") ||
-    !minecraftConnect.includes("clearMinecraftConnectTimeout();")) {
+    !minecraftConnect.includes("clearMinecraftConnectTimeout();") ||
+    !minecraftConnect.includes("connectTimeout: 30_000") ||
+    !minecraftConnect.includes("wurde nach 35 Sekunden nicht hergestellt.")) {
   throw new Error("Minecraft start must remain in connecting state until start_game and have a bounded timeout");
 }
 if (!server.includes('writeDiagnosticLog("UNHANDLED REJECTION", err)') ||
