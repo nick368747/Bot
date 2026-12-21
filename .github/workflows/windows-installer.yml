@@ -50,6 +50,17 @@ jobs:
           $packageVersion = (Get-Content package.json | ConvertFrom-Json).version
           $tagVersion = $env:GITHUB_REF_NAME -replace '^v', ''
           if ($tagVersion -ne $packageVersion) { throw "Tag v$tagVersion does not match package version $packageVersion" }
+      - name: Create release tag for manual publication
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release == true
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $tag = "v$version"
+          gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tag" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh api --method POST "repos/$env:GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$env:GITHUB_SHA"
+            if ($LASTEXITCODE -ne 0) { throw "Could not create release tag $tag" }
+          }
       - name: Build installer for CI artifact
         if: ${{ !startsWith(github.ref, 'refs/tags/v') && inputs.publish_release != true }}
         run: npm run dist:win
