@@ -270,6 +270,14 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
   .form .btn { width: 100%; }
   .sidecol { grid-template-columns: minmax(0, 1fr); }
   .warning { font-size: 11px; }
+  .panel-heading .note { margin-top:3px; font-size:11px; }
+  .form { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .form input { min-height:46px; }
+  .form .btn { min-width:150px; }
+  .feed { height:min(66vh,760px); }
+  .line { grid-template-columns:68px 130px minmax(0,1fr); border-radius:8px; }
+  .line:nth-child(even) { background:#ffffff04; }
+  code { padding:2px 5px; border-radius:5px; background:#080f1f; color:#b9ccff; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .nav a { transition: background .15s ease, border-color .15s ease, box-shadow .15s ease; }
@@ -300,22 +308,22 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
         <div>
           <div class="eyebrow">MINECRAFT / CHAT CONSOLE</div>
           <h1>Chat &amp; Befehle</h1>
-          <div class="muted">Eingehender Minecraft-Chat wird hier live angezeigt. Normale Nachrichten werden als Chat gesendet; Eingaben mit / führen einen Minecraft-Befehl aus.</div>
+          <div class="muted">Eingehender Minecraft-Chat wird live angezeigt. Der Bot sendet ausschließlich Minecraft-Befehle, die mit / beginnen.</div>
         </div>
         <span class="pill" id="status" role="status" aria-live="polite">● Verbinde…</span>
       </header>
       <div class="layout">
         <section class="panel" aria-label="Minecraft Chat">
-          <div class="panel-heading"><strong>Live Chat-Verlauf</strong><span class="pill">LIVE</span></div>
+          <div class="panel-heading"><div><strong>Live Chat-Verlauf</strong><div class="note">Eingehende Nachrichten und Bot-Antworten</div></div><span class="pill">● LIVE</span></div>
           <div class="chat-tools"><input id="chatFilter" type="search" maxlength="100" placeholder="Chat nach Spieler oder Nachricht durchsuchen…" aria-label="Chatverlauf durchsuchen"><span class="chat-count" id="chatCount" aria-live="polite">0 Nachrichten</span></div>
           <div class="feed" id="feed" role="log" aria-live="polite" aria-relevant="additions text">
             <div class="empty">Lade Chatverlauf…</div>
           </div>
           <form class="form" id="commandForm">
-            <input id="command" maxlength="256" placeholder="Nachricht schreiben oder /Befehl eingeben" autocomplete="off" aria-label="Chatnachricht oder Minecraft-Befehl">
-            <button class="btn primary" id="send" type="submit">Nachricht senden</button>
+            <input id="command" maxlength="256" placeholder="/spawn oder /say Hallo" autocomplete="off" aria-label="Minecraft-Befehl mit Schrägstrich">
+            <button class="btn primary" id="send" type="submit">Befehl ausführen</button>
           </form>
-          <div class="warning">Normale Eingaben werden als Chatnachricht gesendet. Beginnt die Eingabe mit <b>/</b>, wird sie als Minecraft-Befehl ausgeführt.</div>
+          <div class="warning"><b>Nur /-Befehle erlaubt.</b> Normale Texte werden nicht gesendet. Beispiel: <code>/spawn</code> oder <code>/say Hallo</code>.</div>
         </section>
         <aside class="sidecol">
           <section class="panel">
@@ -326,8 +334,8 @@ h1 { margin: 6px 0; font-size: clamp(25px, 3vw, 36px); }
             <div class="metric"><span>Uptime</span><strong id="uptime">—</strong></div>
           </section>
           <section class="panel">
-            <strong>Ausgehende Aktionen</strong>
-            <p class="note">Ohne / wird eine normale Minecraft-Chatnachricht gesendet. Mit / wird die Eingabe als Minecraft-Befehl ausgeführt.</p>
+            <strong>Bot-Ausgabe</strong>
+            <p class="note">Der Bot sendet ausschließlich Minecraft-Befehle mit führendem <code>/</code>. Normale Chatnachrichten werden grundsätzlich blockiert.</p>
           </section>
         </aside>
       </div>
@@ -498,7 +506,8 @@ $("commandForm").addEventListener("submit", async event => {
   if (busy) return;
   const value = $("command").value.trim();
   if (!value) return;
-  if (value.length > 256) { toast("Nachricht ist zu lang (max. 256 Zeichen)."); return; }
+  if (!value.startsWith("/")) { toast("Nur Minecraft-Befehle mit / sind erlaubt."); $("command").focus(); return; }
+  if (value.length > 256) { toast("Befehl ist zu lang (max. 256 Zeichen)."); return; }
 
   busy = true;
   $("send").disabled = true;
@@ -507,7 +516,7 @@ $("commandForm").addEventListener("submit", async event => {
   try {
     await api("/api/minecraft/chat", { message: value });
     $("command").value = "";
-    toast(value.startsWith("/") ? "Minecraft-Befehl gesendet: " + value : "Chatnachricht gesendet");
+    toast("Minecraft-Befehl gesendet: " + value);
     await refresh();
   } catch (error) {
     toast(error.message);
@@ -515,7 +524,7 @@ $("commandForm").addEventListener("submit", async event => {
     busy = false;
     $("send").disabled = false;
     $("command").disabled = false;
-    $("send").textContent = "Nachricht senden";
+    $("send").textContent = "Befehl ausführen";
     $("command").focus();
   }
 });
