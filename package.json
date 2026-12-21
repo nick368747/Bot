@@ -1,6 +1,6 @@
 {
   "name": "frozenrun-desktop",
-  "version": "3.2.1",
+  "version": "3.2.2",
   "private": true,
   "description": "FrozenRun Windows Desktop App",
   "main": "desktop/main.cjs",
@@ -41,7 +41,8 @@
       "node_modules/**/*",
       "package.json",
       "lib/**/*",
-      "app-icon.svg"
+      "app-icon.svg",
+      "brand-logo.svg"
     ],
     "directories": {
       "buildResources": "desktop"
@@ -55,13 +56,17 @@
           ]
         }
       ],
-      "artifactName": "FrozenRun-Setup-${version}.${ext}"
+      "artifactName": "FrozenRun-Setup-${version}.${ext}",
+      "icon": "desktop/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "installerIcon": "desktop/icon.ico",
+      "uninstallerIcon": "desktop/icon.ico",
+      "installerHeaderIcon": "desktop/icon.ico"
     },
     "publish": [
       {
