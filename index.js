@@ -841,6 +841,7 @@ try {
 const client = bedrock.createClient({
 host: MC_HOST,
 port: MC_PORT,
+connectTimeout: 30_000,
 username: MC_USERNAME,
 profilesFolder: MC_PROFILES_FOLDER,
 authflow
@@ -933,7 +934,7 @@ if (!manuellGestoppt) scheduleReconnect();
 minecraftConnectTimeout = setTimeout(() => {
 if (generation !== connectionGeneration || mcOnline || !connecting) return;
 minecraftConnectTimeout = null;
-const message = `Minecraft-Verbindung zu ${MC_HOST}:${MC_PORT} wurde nach 30 Sekunden nicht hergestellt.`;
+const message = `Minecraft-Verbindung zu ${MC_HOST}:${MC_PORT} wurde nach 35 Sekunden nicht hergestellt.`;
 letzterFehler = message;
 connecting = false;
 connectionGeneration += 1;
@@ -943,7 +944,7 @@ resetWorldState();
 if (mcBot === client) mcBot = null;
 try { client.disconnect("FrozenRun-Verbindungszeitüberschreitung"); } catch {}
 addEvent(message, "error");
-}, 30_000);
+}, 35_000);
 minecraftConnectTimeout.unref?.();
 } catch (err) {
 clearMinecraftConnectTimeout();
