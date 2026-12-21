@@ -15,6 +15,16 @@ let port;
 let updateCheckTimer;
 let updateDownloaded = false;
 let desktopSettings = { closeToTray: true, startWithWindows: false, manualUpdateInstall: true };
+function writeDesktopDiagnostic(label, details) {
+  try {
+    const directory = path.join(app.getPath("userData"), "logs");
+    fs.mkdirSync(directory, { recursive: true });
+    fs.appendFileSync(path.join(directory, "frozenrun-desktop.log"),
+      `[${new Date().toISOString()}] ${label}: ${JSON.stringify(details ?? {})}\\n`, "utf8");
+  } catch (error) {
+    console.error("FrozenRun-Desktopprotokoll konnte nicht geschrieben werden:", error?.message || error);
+  }
+}
 const desktopSettingsFile = () => path.join(app.getPath("userData"), "desktop-settings.json");
 const botConfigFile = () => path.join(app.getPath("userData"), "bot-config.enc");
 const remoteAccessTokenFile = () => path.join(app.getPath("userData"), "remote-access.enc");
@@ -147,6 +157,15 @@ function createWindow() {
     }
   });
 
+  mainWindow.webContents.on("render-process-gone", (_event, details) => {
+    writeDesktopDiagnostic("Renderer-Prozess beendet", details);
+  });
+  mainWindow.webContents.on("unresponsive", () => {
+    writeDesktopDiagnostic("Fenster reagiert nicht", { url: mainWindow?.webContents.getURL() });
+  });
+  mainWindow.webContents.on("responsive", () => {
+    writeDesktopDiagnostic("Fenster reagiert wieder", { url: mainWindow?.webContents.getURL() });
+  });
   mainWindow.webContents.on("will-navigate", (event, target) => {
     try {
       if (new URL(target).origin !== localOrigin()) event.preventDefault();
@@ -364,6 +383,15 @@ app.whenReady().then(async () => {
 });
 
 app.on("activate", () => mainWindow?.show());
+app.on("child-process-gone", (_event, details) => {
+  writeDesktopDiagnostic("Electron-Unterprozess beendet", details);
+});
+process.on("uncaughtException", error => {
+  writeDesktopDiagnostic("Electron UNCAUGHT EXCEPTION", { message: error?.message, stack: error?.stack });
+});
+process.on("unhandledRejection", reason => {
+  writeDesktopDiagnostic("Electron UNHANDLED REJECTION", { message: reason?.message || String(reason), stack: reason?.stack });
+});
 app.on("before-quit", () => {
   quitting = true;
   if (updateCheckTimer) clearInterval(updateCheckTimer);
