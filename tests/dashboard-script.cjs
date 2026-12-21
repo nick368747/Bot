@@ -74,8 +74,11 @@ const chatUi = read("desktop/ui/chat.html");
 if (!chatUi.includes(".app { display: contents; }") || !chatUi.includes("grid-template-columns: 220px minmax(0, 1fr)")) {
   throw new Error("Chat desktop layout must expose header and main as grid items");
 }
-if (!chatUi.includes('const command = value.startsWith("/") ? value : "/" + value;') || !chatUi.includes('{ message: command }')) {
-  throw new Error("Chat input must automatically prefix commands with / and preserve an existing slash");
+if (chatUi.includes('const command = value.startsWith("/") ? value : "/" + value;') || !chatUi.includes('{ message: value }') || !chatUi.includes('value.startsWith("/") ? "Minecraft-Befehl gesendet: " + value : "Chatnachricht gesendet"')) {
+  throw new Error("Chat input must preserve normal messages and only treat slash-prefixed input as commands");
+}
+if (!chatUi.includes("Normale Eingaben werden als Chatnachricht gesendet.")) {
+  throw new Error("Chat UI must explain the message-versus-command behaviour");
 }
 
 if (/\.innerHTML\s*=/.test(chatUi) || !chatUi.includes("document.createTextNode(segment.text)")) {
@@ -105,8 +108,11 @@ if (lengthGuardIndex < 0 || busyLockIndex < 0 || lengthGuardIndex > busyLockInde
 if (!server.includes('if (message.startsWith("/")) await sendCommand(message);')) {
   throw new Error("Server must route slash-prefixed chat input through the Minecraft command handler");
 }
-if (!server.includes('const v=raw.startsWith(\'/\')?raw:\'/\'+raw;') || !server.includes("Befehl ist zu lang (max. 256 Zeichen).")) {
-  throw new Error("Dashboard chat input must prefix commands once and reject overlong commands");
+if (!server.includes("const value=$('chatInput').value.trim()") || server.includes("const v=raw.startsWith('/')?raw:'/'+raw;") || !server.includes("Nachricht ist zu lang (max. 256 Zeichen).")) {
+  throw new Error("Dashboard chat input must preserve normal messages and reject overlong input");
+}
+if (!server.includes('commandOutput: commandOutput || ""') || !server.includes("Minecraft-Befehl ausgeführt: ")) {
+  throw new Error("Minecraft command output must be returned by the API and written to the event log");
 }
 for (const route of ["/api/remote/status", "/api/remote/metrics", "/api/remote/start", "/api/remote/stop", "/api/remote/reconnect", "/api/remote/chat"]) {
   if (!server.includes(route)) throw new Error("Missing Android remote API route: " + route);

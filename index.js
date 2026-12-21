@@ -991,6 +991,7 @@ if (value.length > 256) throw new Error("Befehl ist zu lang.");
 const output = await minecraftCommand(value);
 if (output) addChat("Befehl", `${value}\n${output}`, "command");
 else addChat("Befehl", value, "command");
+addEvent("Minecraft-Befehl ausgeführt: " + value + (output ? " · Antwort: " + String(output).slice(0, 1000) : " · keine Textantwort erhalten"), output ? "success" : "info");
 return output;
 }
 async function geldSenden(betragInput) {
@@ -1452,7 +1453,7 @@ for(const b of document.querySelectorAll('[data-action]')){
   finally{b.dataset.busy='0';b.disabled=false;b.textContent=original;}
  });
 }
-$('chatSend').addEventListener('click',async()=>{try{const raw=$('chatInput').value.trim();if(!raw)throw new Error('Bitte einen Befehl eingeben.');const v=raw.startsWith('/')?raw:'/'+raw;if(v.length>256)throw new Error('Befehl ist zu lang (max. 256 Zeichen).');await api('/api/minecraft/chat',{message:v});$('chatInput').value='';toast('Minecraft-Befehl gesendet: '+v);await refresh()}catch(e){toast(e.message)}});
+$('chatSend').addEventListener('click',async()=>{try{const value=$('chatInput').value.trim();if(!value)throw new Error('Bitte eine Nachricht eingeben.');if(value.length>256)throw new Error('Nachricht ist zu lang (max. 256 Zeichen).');await api('/api/minecraft/chat',{message:value});$('chatInput').value='';toast(value.startsWith('/')?'Minecraft-Befehl gesendet: '+value:'Chatnachricht gesendet');await refresh()}catch(e){toast(e.message)}});
 $('moneySend').addEventListener('click',async()=>{try{const v=$('moneyInput').value;await api('/api/minecraft/pay',{amount:
 v});$('moneyInput').value='';toast('Geld gesendet');await refresh()}catch(e){toast(e.message)}});
 $('commandSend').addEventListener('click',async()=>{try{const v=$('commandInput').value;await api('/api/minecraft/command',{
@@ -2424,8 +2425,8 @@ return json(res, 200, publicStatus());
 }
 if (url === "/api/minecraft/command") {
 const body = await readJson(req);
-await sendCommand(body.command);
-return json(res, 200, publicStatus());
+const commandOutput = await sendCommand(body.command);
+return json(res, 200, { ...publicStatus(), commandOutput: commandOutput || "" });
 }
 if (url === "/api/minecraft/pay") {
 const body = await readJson(req);
