@@ -88,6 +88,7 @@ let minecraftStartzeit = null;
 let minecraftUuid = null;
 let playerEntityId = 0;
 let reconnectTimer = null;
+let minecraftConnectTimeout = null;
 let connecting = false;
 let connectionGeneration = 0;
 let aktuelleKoordinaten = { x: 0, y: 0, z: 0 };
@@ -819,6 +820,10 @@ try {
   throw err;
 }
 }
+function clearMinecraftConnectTimeout() {
+if (minecraftConnectTimeout) clearTimeout(minecraftConnectTimeout);
+minecraftConnectTimeout = null;
+}
 function minecraftVerbinden() {
 if (connecting || mcOnline || manuellGestoppt) return;
 if (!minecraftAuthReady || !minecraftAuthflow) throw new Error('Bitte zuerst über „Microsoft / Xbox anmelden“ anmelden und die Anmeldung abschließen.');
@@ -841,11 +846,12 @@ profilesFolder: MC_PROFILES_FOLDER,
 authflow
 });
 mcBot = client;
-connecting = false;
 client.on("level_chunk", packet => { if (world3DEnabled && generation === connectionGeneration) void decodeLevelChunk(packet); });
 client.on("subchunk", packet => { if (world3DEnabled && generation === connectionGeneration) void decodeSubChunk(packet); });
-client.on("start_game", async packet => {
+client.on("start_game", packet => {
 if (generation !== connectionGeneration) return;
+clearMinecraftConnectTimeout();
+connecting = false;
 lastStartGamePacket = packet;
 if (world3DEnabled) {
   if (loadWorldStartGame(packet)) addEvent("3D-Welt: Server-Blockpalette übernommen.", "success");
@@ -908,11 +914,14 @@ headYaw: Number(packet.head_yaw ?? packet.rotation?.head_yaw ?? packet.yaw) || 0
 }
 });
 client.on("error", err => {
+if (generation !== connectionGeneration) return;
 letzterFehler = err?.message || String(err);
+writeDiagnosticLog("Minecraft-Verbindungsfehler", err);
 addEvent(`Minecraft-Fehler: ${letzterFehler}`, "error");
 });
 client.on("close", () => {
 if (generation !== connectionGeneration) return;
+clearMinecraftConnectTimeout();
 resetMinecraftState();
 resetWorldState();
 commandQueue.clear(new Error("Minecraft-Verbindung wurde getrennt."));
@@ -921,7 +930,23 @@ mcBot = null;
 addEvent("Minecraft-Verbindung geschlossen.", "warning");
 if (!manuellGestoppt) scheduleReconnect();
 });
+minecraftConnectTimeout = setTimeout(() => {
+if (generation !== connectionGeneration || mcOnline || !connecting) return;
+minecraftConnectTimeout = null;
+const message = `Minecraft-Verbindung zu ${MC_HOST}:${MC_PORT} wurde nach 30 Sekunden nicht hergestellt.`;
+letzterFehler = message;
+connecting = false;
+connectionGeneration += 1;
+commandQueue.clear(new Error(message));
+resetMinecraftState();
+resetWorldState();
+if (mcBot === client) mcBot = null;
+try { client.disconnect("FrozenRun-Verbindungszeitüberschreitung"); } catch {}
+addEvent(message, "error");
+}, 30_000);
+minecraftConnectTimeout.unref?.();
 } catch (err) {
+clearMinecraftConnectTimeout();
 connecting = false;
 mcBot = null;
 letzterFehler = err?.message || String(err);
@@ -937,6 +962,7 @@ if (!mcOnline && !connecting) minecraftVerbinden();
 function minecraftStoppen() {
 manuellGestoppt = true;
 connectionGeneration += 1;
+clearMinecraftConnectTimeout();
 if (reconnectTimer) clearTimeout(reconnectTimer);
 reconnectTimer = null;
 connecting = false;
@@ -2787,12 +2813,24 @@ setTimeout(() => process.exit(0), 5000).unref();
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
+function writeDiagnosticLog(label, error) {
+  try {
+    const directory = process.env.DATA_DIR || __dirname;
+    fs.mkdirSync(directory, { recursive: true });
+    const detail = error instanceof Error ? (error.stack || error.message) : String(error ?? "");
+    fs.appendFileSync(path.join(directory, "frozenrun-diagnostics.log"), `[${nowIso()}] ${label}: ${detail}\n`, "utf8");
+  } catch (logError) {
+    console.error("FrozenRun-Diagnoseprotokoll konnte nicht geschrieben werden:", logError?.message || logError);
+  }
+}
 process.on("uncaughtException", err => {
 letzterFehler = err?.message || String(err);
+writeDiagnosticLog("UNCAUGHT EXCEPTION", err);
 console.error("UNCAUGHT EXCEPTION:", err);
 });
 process.on("unhandledRejection", err => {
 letzterFehler = err?.message || String(err);
+writeDiagnosticLog("UNHANDLED REJECTION", err);
 console.error("UNHANDLED REJECTION:", err);
 });
 // Uptime und Sessions werden regelmäßig aufgeräumt.
