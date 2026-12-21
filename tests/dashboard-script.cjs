@@ -124,8 +124,11 @@ const startGameHandler = minecraftConnect.indexOf('client.on("start_game"');
 if (firstConnectingReset < 0 || startGameHandler < 0 || firstConnectingReset < startGameHandler ||
     !minecraftConnect.includes("minecraftConnectTimeout = setTimeout") ||
     !minecraftConnect.includes("clearMinecraftConnectTimeout();") ||
-    !minecraftConnect.includes("connectTimeout: 30_000") ||
-    !minecraftConnect.includes("wurde nach 35 Sekunden nicht hergestellt.")) {
+    !minecraftConnect.includes('version: "1.26.70"') ||
+    !minecraftConnect.includes("skipPing: true") ||
+    !minecraftConnect.includes('raknetBackend: "jsp-raknet"') ||
+    !minecraftConnect.includes("connectTimeout: 45_000") ||
+    !minecraftConnect.includes("wurde nach 55 Sekunden nicht hergestellt.")) {
   throw new Error("Minecraft start must remain in connecting state until start_game and have a bounded timeout");
 }
 if (!server.includes('writeDiagnosticLog("UNHANDLED REJECTION", err)') ||
