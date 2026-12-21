@@ -841,10 +841,6 @@ try {
 const client = bedrock.createClient({
 host: MC_HOST,
 port: MC_PORT,
-version: "1.26.70",
-skipPing: true,
-raknetBackend: "jsp-raknet",
-connectTimeout: 45_000,
 username: MC_USERNAME,
 profilesFolder: MC_PROFILES_FOLDER,
 authflow
