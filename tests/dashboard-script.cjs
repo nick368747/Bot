@@ -115,8 +115,8 @@ if (!server.includes("Nur Befehle mit / sind erlaubt.") || !server.includes("Nur
 if (!server.includes('commandOutput: commandOutput || ""') || !server.includes("Minecraft-Befehl ausgeführt: ")) {
   throw new Error("Minecraft command output must be returned by the API and written to the event log");
 }
-if (packageJson.dependencies["bedrock-protocol"] !== "3.62.0") {
-  throw new Error("Minecraft Bedrock 1.26.70 protocol support must use bedrock-protocol 3.62.0");
+if (packageJson.dependencies["bedrock-protocol"] !== "3.61.0") {
+  throw new Error("Previously working Bedrock connection must use bedrock-protocol 3.61.0");
 }
 const minecraftConnect = server.slice(server.indexOf("function minecraftVerbinden()"), server.indexOf("function minecraftStarten()"));
 const firstConnectingReset = minecraftConnect.indexOf("connecting = false;");
@@ -124,12 +124,8 @@ const startGameHandler = minecraftConnect.indexOf('client.on("start_game"');
 if (firstConnectingReset < 0 || startGameHandler < 0 || firstConnectingReset < startGameHandler ||
     !minecraftConnect.includes("minecraftConnectTimeout = setTimeout") ||
     !minecraftConnect.includes("clearMinecraftConnectTimeout();") ||
-    !minecraftConnect.includes('version: "1.26.70"') ||
-    !minecraftConnect.includes("skipPing: true") ||
-    !minecraftConnect.includes('raknetBackend: "jsp-raknet"') ||
-    !minecraftConnect.includes("connectTimeout: 45_000") ||
     !minecraftConnect.includes("wurde nach 55 Sekunden nicht hergestellt.")) {
-  throw new Error("Minecraft start must remain in connecting state until start_game and have a bounded timeout");
+  throw new Error("Minecraft start must remain in connecting state until start_game and have a bounded timeout without forcing a transport or protocol version");
 }
 if (!server.includes('writeDiagnosticLog("UNHANDLED REJECTION", err)') ||
     !desktopMain.includes('mainWindow.webContents.on("render-process-gone"') ||
