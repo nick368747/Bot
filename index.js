@@ -40,7 +40,8 @@ cpuMetricsTimer.unref();
 // ============================================================
 const APP_VERSION = String(process.env.APP_VERSION || require("./package.json").version).trim().slice(0, 32);
 const PORT = Number(process.env.PORT || 10000);
-const HOST = "127.0.0.1"; // FrozenRun ist ausschließlich lokal erreichbar.
+const HOST = String(process.env.HOST || "127.0.0.1").trim() || "127.0.0.1";
+const REMOTE_API_ALLOW_HTTP = process.env.REMOTE_API_ALLOW_HTTP === "true";
 const WEB_PASSWORD = process.env.WEB_PASSWORD || "";
 const REMOTE_API_TOKEN = process.env.REMOTE_API_TOKEN || "";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -566,8 +567,8 @@ function requireRemoteToken(req, res) {
     json(res, 503, { ok: false, error: "Fernzugriff ist auf diesem PC nicht eingerichtet." });
     return false;
   }
-  if (!isSecureRequest(req)) {
-    json(res, 400, { ok: false, error: "Fernzugriff erfordert eine HTTPS-Verbindung." });
+  if (!isSecureRequest(req) && !REMOTE_API_ALLOW_HTTP) {
+    json(res, 400, { ok: false, error: "Fernzugriff erfordert HTTPS. Für ein abgeschottetes Heimnetz kann REMOTE_API_ALLOW_HTTP=true gesetzt werden." });
     return false;
   }
   const authorization = String(req.headers.authorization || "");
@@ -581,6 +582,19 @@ function requireRemoteToken(req, res) {
     return false;
   }
   return true;
+}
+function remoteAuthInfo() {
+  if (!authInfo) return { status: "not_started", method: "Microsoft / Xbox" };
+  return {
+    status: authInfo.status || "unknown",
+    method: authInfo.method || "Microsoft / Xbox",
+    verificationUri: authInfo.verificationUri || null,
+    userCode: authInfo.userCode || null,
+    expiresIn: authInfo.expiresIn || null,
+    receivedAt: authInfo.receivedAt || null,
+    verifiedAt: authInfo.verifiedAt || null,
+    error: authInfo.error || null
+  };
 }
 function remotePublicStatus() {
   const status = publicStatus();
@@ -2203,6 +2217,8 @@ return json(res, 404, { ok: false, error: "FrozenRun 4.0 Dashboard-Datei fehlt."
 if (url.startsWith("/api/remote/")) {
   if (!requireRemoteToken(req, res)) return;
   if (req.method === "GET" && url === "/api/remote/status") return json(res, 200, remotePublicStatus());
+  // Device-Code nur über diesen expliziten, Bearer-geschützten Endpunkt ausgeben.
+  if (req.method === "GET" && url === "/api/remote/auth") return json(res, 200, { ok: true, auth: remoteAuthInfo() });
   if (req.method === "GET" && url === "/api/remote/metrics") {
     const memory = process.memoryUsage();
     const totalMemory = os.totalmem();
@@ -2223,6 +2239,10 @@ if (url.startsWith("/api/remote/")) {
   }
   if (req.method !== "POST") return json(res, 405, { ok: false, error: "Methode nicht erlaubt." });
   try {
+    if (url === "/api/remote/auth") {
+      const result = minecraftAnmelden();
+      return json(res, 200, { ok: true, ...result, auth: remoteAuthInfo() });
+    }
     if (url === "/api/remote/start") minecraftStarten();
     else if (url === "/api/remote/stop") minecraftStoppen();
     else if (url === "/api/remote/reconnect") minecraftNeuVerbinden();
@@ -2483,6 +2503,7 @@ webServer.maxHeadersCount = 100;
 webServer.maxRequestsPerSocket = 1_000;
 webServer.listen(PORT, HOST, () => {
 addEvent(`Webserver läuft auf http://${HOST}:${PORT}`, "success");
+if (REMOTE_API_ALLOW_HTTP) addEvent("WARNUNG: Fernzugriff über unverschlüsseltes HTTP ist aktiviert. Nur in einem vertrauenswürdigen, abgeschotteten Heimnetz verwenden; niemals Ports ins Internet weiterleiten.", "warning");
 addEvent("FrozenRun-Webserver gestartet.", "info");
 });
 // ============================================================
